@@ -28,7 +28,10 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
 - Each pull request states what changed, how it was checked, and which plan step or
   finding it addresses.
 - Simulation changes need a test or a before/after comparison of a headless game
-  with a fixed seed. Report results honestly, including failed checks.
+  with a fixed seed: `uv run python tools/reference_runs.py compare` against
+  `tests/reference/solver_limit_60s/` with `--solver-limit 60` (see its README). Every difference must be explained in the pull
+  request; re-record the reference only on purpose. Report results honestly,
+  including failed checks.
 - Biological parameters may be tuned for gameplay but must stay within the literature
   range. Every deviation goes into the "game scaling" table with source and reason.
 - Score = seed mass, for human players and bots alike.
