@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools", "setuptools-scm"]
+requires = ["setuptools>=69", "setuptools-scm"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,9 @@ name = "PlantEd"
 version = "0.0.1"
 description = "Server Client Application of the game PlantEd"
 readme = "README.md"
-requires-python = ">=3.10"
+license = { file = "LICENSE" }
+# Pinned to the version the game is tested with; uv installs it automatically.
+requires-python = ">=3.11,<3.12"
 
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -27,18 +29,27 @@ dependencies = [
 ]
 
 [project.urls]
-homepage = "https://github.com/NAMlab/PlantEd"
-repository = "https://github.com/NAMlab/PlantEd"
+homepage = "https://github.com/NAMlab/PlantEd_27"
+repository = "https://github.com/NAMlab/PlantEd_27"
 
 [project.scripts]
-PlantEd_Server = "PlantEd.server:main"
+planted = "PlantEd.client.start:main"
+planted-server = "PlantEd.server.server:start"
+
+[dependency-groups]
+dev = ["pytest"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
 
-
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["PlantEd*"]
+namespaces = true
 
 [tool.setuptools.package-data]
-mypkg = ["*.PNG", "*.mp3", "*.png", "JPG", "jpg"]
+PlantEd = [
+  "**/*.png", "**/*.PNG", "**/*.jpg", "**/*.JPG", "**/*.jpeg",
+  "**/*.mp3", "**/*.wav",
+  "**/*.json", "**/*.csv", "**/*.sbml",
+]

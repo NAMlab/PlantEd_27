@@ -15,9 +15,11 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
 - `src/PlantEd/game.spec`: PyInstaller build for Windows.
 
 ## Run
-- Install: `pip install -e .` (Python 3.11 recommended).
-- Play: `python -m PlantEd.client.start`
-- Server only: `python -m PlantEd.server.server`
+- One command (installs Python 3.11 and the locked packages on first use): `uv run planted`
+- Server only: `uv run planted-server`
+- Without a window (for checks): set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`.
+- Dependencies: edit `pyproject.toml`, then `uv lock` and
+  `uv export --no-hashes --no-dev --no-emit-project -o requirements.txt`.
 
 ## Working rules
 - Work follows the project plan, one step at a time.

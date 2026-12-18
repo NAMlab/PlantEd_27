@@ -10,3 +10,29 @@ Challenge yourself to optimize growth strategies and achieve the highest scores.
 ![grafik](https://github.com/NAMlab/PlantEd/assets/20724556/42235acb-9960-41ba-ba5e-82ce1cd40a83)
 
 [![DOI](https://zenodo.org/badge/388772914.svg)](https://zenodo.org/doi/10.5281/zenodo.10978201)
+
+## Install and play
+
+The easiest way is [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs the right Python version (3.11) for you:
+
+```
+git clone https://github.com/NAMlab/PlantEd_27.git
+cd PlantEd_27
+uv run planted
+```
+
+The first start downloads Python and all packages, which takes a few minutes. Later starts are fast.
+
+Without uv, use Python 3.11:
+
+```
+python -m venv .venv
+.venv\Scripts\activate          # Windows; on Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt -e .
+planted
+```
+
+`planted-server` starts only the simulation server (port 8765).
+
+Exact package versions are fixed in `uv.lock`. After changing dependencies in `pyproject.toml`, run `uv lock` and
+`uv export --no-hashes --no-dev --no-emit-project -o requirements.txt`.
