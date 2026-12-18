@@ -1,0 +1,195 @@
+{
+  "environment": {
+    "commit": "d38362e13d1772c23bc10f2f8a176fcb507eba41",
+    "source_changed_since_commit": false,
+    "python": "3.11.15",
+    "cobra": "0.32.1",
+    "platform": "Windows-10-10.0.19044-SP0",
+    "processor": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+    "cpu_count": 12,
+    "date": "2026-12-18 12:13",
+    "seed": 42
+  },
+  "runs": {
+    "summer_low_nitrate__idle": {
+      "level": "summer_low_nitrate",
+      "strategy": "idle",
+      "hours_requested": 600,
+      "seconds": 438,
+      "error": null,
+      "hours": 600,
+      "final": {
+        "leaf_mass": 0.09651307561,
+        "stem_mass": 0.1065130756,
+        "root_mass": 0.1,
+        "seed_mass": 0.01,
+        "starch_pool": 2.775369032,
+        "water_pool": 6956.136694
+      },
+      "solver_status": {
+        "optimal": 599,
+        "time_limit": 1
+      }
+    },
+    "summer_low_nitrate__balanced": {
+      "level": "summer_low_nitrate",
+      "strategy": "balanced",
+      "hours_requested": 600,
+      "seconds": 429,
+      "error": null,
+      "hours": 600,
+      "final": {
+        "leaf_mass": 0.1445208798,
+        "stem_mass": 0.1208906599,
+        "root_mass": 0.1,
+        "seed_mass": 0.01691549554,
+        "starch_pool": 1.560283024,
+        "water_pool": 8496.156338
+      },
+      "solver_status": {
+        "optimal": 588,
+        "time_limit": 12
+      }
+    },
+    "summer_low_nitrate__flowers": {
+      "level": "summer_low_nitrate",
+      "strategy": "flowers",
+      "hours_requested": 600,
+      "seconds": 562,
+      "error": null,
+      "hours": 600,
+      "final": {
+        "leaf_mass": 0.06624020103,
+        "stem_mass": 0.1887206031,
+        "root_mass": 0.07624020103,
+        "seed_mass": 0.1551254972,
+        "starch_pool": 0.7101232272,
+        "water_pool": 10807.25561
+      },
+      "solver_status": {
+        "optimal": 558,
+        "time_limit": 42
+      }
+    },
+    "summer_low_nitrate__random": {
+      "level": "summer_low_nitrate",
+      "strategy": "random",
+      "hours_requested": 600,
+      "seconds": 532,
+      "error": null,
+      "hours": 600,
+      "final": {
+        "leaf_mass": 0.2,
+        "stem_mass": 0.2973676809,
+        "root_mass": 0.2884047975,
+        "seed_mass": 1.181540221,
+        "starch_pool": 1.464402853,
+        "water_pool": 43718.06
+      },
+      "solver_status": {
+        "optimal": 565,
+        "time_limit": 35
+      }
+    },
+    "summer_high_nitrate__balanced": {
+      "level": "summer_high_nitrate",
+      "strategy": "balanced",
+      "hours_requested": 168,
+      "seconds": 109,
+      "error": null,
+      "hours": 168,
+      "final": {
+        "leaf_mass": 0.532213271,
+        "stem_mass": 0.2,
+        "root_mass": 0.1,
+        "seed_mass": 0.1135515467,
+        "starch_pool": 2.304258158,
+        "water_pool": 21016.99595
+      },
+      "solver_status": {
+        "optimal": 165,
+        "time_limit": 3
+      }
+    },
+    "spring_low_nitrate__balanced": {
+      "level": "spring_low_nitrate",
+      "strategy": "balanced",
+      "hours_requested": 168,
+      "seconds": 103,
+      "error": null,
+      "hours": 168,
+      "final": {
+        "leaf_mass": 0.06787092823,
+        "stem_mass": 0.06340319617,
+        "root_mass": 0.06340319617,
+        "seed_mass": 0.01,
+        "starch_pool": 2.280367489,
+        "water_pool": 4548.384902
+      },
+      "solver_status": {
+        "optimal": 167,
+        "time_limit": 1
+      }
+    },
+    "spring_high_nitrate__balanced": {
+      "level": "spring_high_nitrate",
+      "strategy": "balanced",
+      "hours_requested": 168,
+      "seconds": 104,
+      "error": null,
+      "hours": 168,
+      "final": {
+        "leaf_mass": 0.5117444405,
+        "stem_mass": 0.2,
+        "root_mass": 0.1,
+        "seed_mass": 0.1075844044,
+        "starch_pool": 2.306499694,
+        "water_pool": 20429.52989
+      },
+      "solver_status": {
+        "optimal": 165,
+        "time_limit": 3
+      }
+    },
+    "fall_low_nitrate__balanced": {
+      "level": "fall_low_nitrate",
+      "strategy": "balanced",
+      "hours_requested": 168,
+      "seconds": 88,
+      "error": null,
+      "hours": 168,
+      "final": {
+        "leaf_mass": 0.06829841794,
+        "stem_mass": 0.06372381345,
+        "root_mass": 0.06372381345,
+        "seed_mass": 0.01,
+        "starch_pool": 2.275369851,
+        "water_pool": 4572.13433
+      },
+      "solver_status": {
+        "optimal": 168
+      }
+    },
+    "fall_high_nitrate__balanced": {
+      "level": "fall_high_nitrate",
+      "strategy": "balanced",
+      "hours_requested": 168,
+      "seconds": 101,
+      "error": null,
+      "hours": 168,
+      "final": {
+        "leaf_mass": 0.5322332485,
+        "stem_mass": 0.2,
+        "root_mass": 0.1,
+        "seed_mass": 0.1135565411,
+        "starch_pool": 2.304277425,
+        "water_pool": 21017.55088
+      },
+      "solver_status": {
+        "optimal": 166,
+        "time_limit": 2
+      }
+    }
+  },
+  "solver_time_limit_s": "game default (1 s)"
+}
