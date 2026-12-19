@@ -1,4 +1,5 @@
 import os
+import random
 import time
 
 import numpy as np
@@ -59,7 +60,12 @@ scenarios = {
 
 class Game:
     def __init__(self, player_name, icon_name, level_name="spring_high_nitrate", start_time=0, resolution=3600,
-                 green_thumbs=25):
+                 green_thumbs=25, seed=None):
+        # Everything random in a game (currently the root shapes) comes from this generator,
+        # so a game with the same seed and inputs gives the same result, whatever ran before.
+        # The weather has its own seed per level. Without a seed, each game is different.
+        self.seed = seed if seed is not None else random.SystemRandom().randrange(2**32)
+        self.rng = random.Random(self.seed)
         since_epoch = time.time()
         self.path_to_logs = "./data/finished_games/{}{}".format(player_name, since_epoch)
         os.makedirs(self.path_to_logs)
@@ -71,7 +77,7 @@ class Game:
         self.resolution = resolution
         self.green_thumbs = green_thumbs
         self.time_left_from_last_simulation = 0  # seconds
-        self.plant = Plant(ground_grid_resolution=(20, 6))
+        self.plant = Plant(ground_grid_resolution=(20, 6), rng=self.rng)
         self.environment = Environment(start_time=self.time, scenario=scenarios[level_name])
         self.model = DynamicModel(self.environment, self.plant)
         self.running = True

@@ -36,11 +36,11 @@ class Seed:
 
 
 class Plant:
-    def __init__(self, ground_grid_resolution):
+    def __init__(self, ground_grid_resolution, rng=None):
         self.leafs: list[Leaf] = [Leaf(0, START_LEAF_BIOMASS_GRAM)]
         self.branches: list[Branch] = [Branch(0, START_STEM_BIOMASS_GRAM, BRANCH_SPOTS_BASE)]
         self.roots: list[Root] = []
-        self.root_generator = RootGenerator()
+        self.root_generator = RootGenerator(rng=rng)
         self.new_root_ids: list[int] = []
         self.roots.append(Root(0, START_ROOT_BIOMASS_GRAM))
         self.root_generator.generate_root_list(id=0, start_mass=START_ROOT_BIOMASS_GRAM/2)

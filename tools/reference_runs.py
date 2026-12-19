@@ -111,9 +111,8 @@ def run_one(level, strategy, hours, seed, out, solver_limit=None):
     """Play one game in this process and write one CSV row per simulated hour."""
     warnings.filterwarnings("ignore")
     out = Path(out).resolve()
-    random.seed(seed)
-    import numpy as np
-    np.random.seed(seed)
+    # No global seeding on purpose: the game's randomness comes from Game(seed=...) only
+    # (plan step 1.3), so leftover use of the global generators would show as differences.
 
     from PlantEd.server.dynamic_model import DynamicModel
     from PlantEd.server.game import Game
@@ -142,7 +141,7 @@ def run_one(level, strategy, hours, seed, out, solver_limit=None):
     # The game writes logs to ./data/finished_games: keep them out of the repository.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, contextlib.chdir(tmp), \
             contextlib.redirect_stdout(io.StringIO()):
-        game = Game("reference", "cow", level)
+        game = Game("reference", "cow", level, seed=seed)
         if solver_limit:
             if not hasattr(game.model, "model"):
                 raise SystemExit("--solver-limit only applies to the old GLPK solver (before step 1.2)")
