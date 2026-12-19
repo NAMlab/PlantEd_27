@@ -2,6 +2,7 @@
 This module contains all constants used in PlantEd. As well as all
 assumptions and initialization values that are not calculated dynamically.
 """
+import math
 from typing import Final
 
 MAX_DAYS = 25
@@ -151,45 +152,14 @@ SPRAYCAN_COST = 0
 WATERING_CAN_AMOUNT = 30000  # mikromol
 NITRATE_FERTILIZE_AMOUNT = 15 # mikromol
 
-water_concentration_at_temp = [
-    0.269,
-    0.288,
-    0.309,
-    0.33,
-    0.353,
-    0.378,
-    0.403,
-    0.431,
-    0.459,
-    0.49,
-    0.522,
-    0.556,
-    0.592,
-    0.63,
-    0.67,
-    0.713,
-    0.757,
-    0.804,
-    0.854,
-    0.906,
-    0.961,
-    1.018,
-    1.079,
-    1.143,
-    1.21,
-    1.28,
-    1.354,
-    1.432,
-    1.513,
-    1.598,
-    1.687,
-    1.781,
-    1.879,
-    1.981,
-    2.089,
-    2.201,
-    2.318,
-    2.441,
-    2.569,
-    2.703,
-]
+def saturated_water_vapour_mol_per_m3(temperature_celsius: float) -> float:
+    """Water vapour concentration of saturated air (mol/m³) at a temperature (°C).
+
+    Magnus formula for the saturation vapour pressure over water (Alduchov & Eskridge
+    1996, J. Appl. Meteor. 35: 601-609) and the ideal gas law. It replaces a table of
+    whole degrees from 0 to 39 °C, which it matches to within 0.41%. The table was read
+    with negative indices below 0 °C (frost gave the plant water, issue #7) and would
+    fail above 37 °C.
+    """
+    pressure_pa = 610.94 * math.exp(17.625 * temperature_celsius / (temperature_celsius + 243.04))
+    return pressure_pa / (8.314462618 * (temperature_celsius + 273.15))

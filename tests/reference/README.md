@@ -4,12 +4,13 @@ Recorded behaviour of the simulation, so that every change to it is compared aga
 these files and each difference can be explained in its pull request.
 
 ## Sets
-- **`highs/`: the current reference** (plan steps 1.2 and 1.3). The game solves with
+- **`highs/`: the current reference** (plan steps 1.2 to 1.4). The game solves with
   HiGHS directly, with no wall-clock limit, and all its randomness comes from
   `Game(seed=42)`. Reruns are **bit-identical**: all 9 runs repeated with zero
   difference, also several games in one process. Every step was optimal; the slowest
   step took 0.8 s, and the whole set takes about 2.5 min.
-  Re-recorded in step 1.3 (see below): the starting root now comes from the seed.
+  Re-recorded in step 1.3 (the starting root now comes from the seed) and in step 1.4
+  (mass balance, frost and rain fixes); see below.
 - `solver_limit_60s/` (history, plan step 1.1): the old COBRApy/GLPK solver with its
   limit raised to 60 s by the runner. Reruns differed by up to 0.15% in organ and seed
   mass and 0.5% in the starch pool. 1-2 steps per 25-day game still hit the limit.
@@ -21,7 +22,9 @@ these files and each difference can be explained in its pull request.
 Each set has:
 - `<level>__<strategy>.csv`: one row per simulated hour: organ masses, organ counts,
   starch and water pools, available nitrate and water, weather, green thumbs,
-  solver status and objective, and wall-clock time of the step.
+  solver status and objective, wall-clock time of the step, and (since step 1.4)
+  `biomass_overflow`: gram of new biomass so far that fit into no organ because all
+  organs of that type were full.
 - `summary.json`: final values, solver status counts, run time, and the environment
   (git commit, Python and COBRApy versions, CPU) the files were recorded with.
 
@@ -88,6 +91,32 @@ hour), so the plants are smaller. Weather is unchanged (all weather values ident
 | spring_high_nitrate balanced | -38.7% | 0 | 0 | -45.8% | 0 | -26.8% |
 | fall_low_nitrate balanced | -60.6% | -48.6% | -48.6% | 0 | -0.5% | -50.2% |
 | fall_high_nitrate balanced | -31.9% | 0 | 0 | -38.2% | -0.2% | -22.4% |
+
+## Step 1.4: mass balance, frost and rain (final values, change in the re-recording)
+- **Mass balance (#6):** when an organ reached its maximum, most of its share of new
+  biomass disappeared instead of going to the other organs of that type. Now it is
+  passed on, and biomass that fits into no organ is counted in `biomass_overflow`.
+  Effect on these runs: at most 6e-6 (the case is rare with these strategies).
+  Overflow at the end: 0.0078 g in the 7-day high-nitrate runs (about 1% of plant mass;
+  full organs still get the minimum 0.1% allocation), 0.002 g in the random run, else 0.
+- **Frost (#7):** the vapour table was read from the wrong end below 0 °C. It is
+  replaced by the Magnus formula (matches the table within 0.41% from 0 to 39 °C) and
+  uses the exact temperature instead of whole degrees. Effect: at most 0.4% in organ
+  masses during the runs; frost hours are mostly at night, with stomata closed.
+- **Rain (#9):** rain filled the top soil cells up to 17x their maximum (summer).
+  Now capped; the rest runs off. Main effect: the random run (seed -5.6%), and the
+  plant's water pool up to 22% lower during that run.
+
+| Run | leaf | stem | root | seed | starch pool | water pool |
+|---|---|---|---|---|---|---|
+| summer_low_nitrate idle | -0.16% | -0.12% | -0.12% | 0 | 0 | -0.12% |
+| summer_low_nitrate balanced | 0 | 0 | 0 | 0 | -3.9% | 0 |
+| summer_low_nitrate flowers | -0.05% | -0.06% | -0.04% | -0.08% | -10.1% | -0.06% |
+| summer_low_nitrate random | 0 | -4.7% | -4.6% | -5.6% | -0.6% | -4.7% |
+| the 5 balanced 7-day runs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+(0 means below 0.01%. Starch pool changes are expected to be large for small causes,
+see "Known limits".)
 
 ## Known limits
 - **Water uptake, light use and starch use are not unique by day.** At the optimum of

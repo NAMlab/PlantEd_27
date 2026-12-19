@@ -1,6 +1,8 @@
 import json
 import multiprocessing
+import os
 import socket
+import tempfile
 import time
 import unittest
 from multiprocessing import Process
@@ -101,6 +103,10 @@ class TestAsyncServerResponse(unittest.IsolatedAsyncioTestCase):
 
         multiprocessing.freeze_support()
         multiprocessing.set_start_method('spawn')
+        # The game writes logs to ./data: run the server in a temporary folder.
+        self._cwd = os.getcwd()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        os.chdir(self._tmp.name)
         self.server_process = Process(target=server.start)
         self.server_process.start()
         # The server needs a few seconds to start (it reads the SBML model on import):
@@ -119,6 +125,8 @@ class TestAsyncServerResponse(unittest.IsolatedAsyncioTestCase):
         # Stop the server after the test
         self.server_process.terminate()
         self.server_process.join()
+        os.chdir(self._cwd)
+        self._tmp.cleanup()
 
     async def test_load_server_response_structure(self):
         async with websockets.connect('ws://localhost:8765') as websocket:
