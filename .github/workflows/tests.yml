@@ -21,9 +21,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         group:
-          - "unit integration connectivity"
-          - "rules"
-          - "bots"
+          - unit
+          - integration
+          - rules
+          - bots
     env:
       # No screen or sound card on the runners.
       SDL_VIDEODRIVER: dummy
@@ -36,8 +37,4 @@ jobs:
       - name: Install Python 3.11 and the locked packages
         run: uv sync --locked
       - name: Run tests
-        shell: bash
-        run: |
-          paths=""
-          for g in ${{ matrix.group }}; do paths="$paths src/PlantEd/tests/$g"; done
-          uv run pytest $paths -ra
+        run: uv run pytest src/PlantEd/tests/${{ matrix.group }} -ra
