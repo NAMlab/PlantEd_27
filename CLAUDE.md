@@ -22,6 +22,8 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
   `rules/` (rules checked at every step of whole games: no negative pools, mass, water and
   nitrate balance, no growth without resources, reproducible) and `integration/` (real
   websocket server). Run: `uv run pytest src/PlantEd/tests` (about 6 min).
+  GitHub Actions (`.github/workflows/tests.yml`) runs each folder on Linux and Windows for
+  every pull request and push to main (about 4 min).
   A known bug gets a `xfail(strict=True)` test naming it, so fixing it makes the test pass.
 - `src/PlantEd/game.spec`: PyInstaller build for Windows.
 
