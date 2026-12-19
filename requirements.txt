@@ -29,6 +29,8 @@ future==1.0.0
     # via cobra
 h11==0.16.0
     # via httpcore
+highspy==1.16.1
+    # via planted
 httpcore==1.0.9
     # via httpx
 httpx==0.29.0
@@ -56,6 +58,7 @@ numpy==2.4.6
     # via
     #   cobra
     #   contourpy
+    #   highspy
     #   matplotlib
     #   pandas
     #   planted

@@ -1,20 +1,19 @@
-"""Reference runs of the PlantEd simulation (plan step 1.1).
+"""Reference runs of the PlantEd simulation (plan steps 1.1 and 1.2).
 
 Runs the server-side game without client, network or score upload, with fixed
 player strategies and fixed random seeds, and records every simulated hour.
-Each game runs in its own process, one after the other, because the current
-code changes behaviour in a second game in the same process (issue #4) and the
-solver has a wall-clock limit (issue #3), so parallel runs distort results.
+Each game runs in its own process, one after the other.
 
 Usage (from the repository root):
-    uv run python tools/reference_runs.py record            # all runs -> tests/reference/game_default/
-    uv run python tools/reference_runs.py compare           # rerun all and compare
+    uv run python tools/reference_runs.py record            # all runs -> tests/reference/highs/
+    uv run python tools/reference_runs.py compare           # rerun all and compare with highs/
     uv run python tools/reference_runs.py compare --only summer_low_nitrate__idle
-    uv run python tools/reference_runs.py compare --solver-limit 60   # -> tests/reference/solver_limit_60s/
-    uv run python tools/reference_runs.py one LEVEL STRATEGY HOURS SEED OUT.csv [--solver-limit S]
+    uv run python tools/reference_runs.py one LEVEL STRATEGY HOURS SEED OUT.csv
 
---solver-limit replaces the game's 1 s solver wall-clock limit for the run, without
-changing the game code. With the 1 s limit, steps that hit it make reruns differ.
+Since step 1.2 the game solves with HiGHS directly, without a wall-clock limit,
+so results do not depend on machine speed. --solver-limit only works with the
+old COBRApy/GLPK solver (before step 1.2); it produced
+tests/reference/game_default/ (1 s limit) and solver_limit_60s/, kept as history.
 """
 import argparse
 import contextlib
@@ -124,11 +123,15 @@ def run_one(level, strategy, hours, seed, out, solver_limit=None):
 
     def simulate(self, *args, **kwargs):
         result = original_simulate(self, *args, **kwargs)
-        solver["status"] = self.model.solver.status
-        try:
-            solver["objective"] = self.model.solver.objective.value
-        except Exception:
-            solver["objective"] = float("nan")
+        if hasattr(self, "lp"):  # direct HiGHS solver (from plan step 1.2)
+            solver["status"] = self.solver_status
+            solver["objective"] = self.lp.last_result.objective
+        else:  # COBRApy with GLPK (before step 1.2)
+            solver["status"] = self.model.solver.status
+            try:
+                solver["objective"] = self.model.solver.objective.value
+            except Exception:
+                solver["objective"] = float("nan")
         return result
 
     DynamicModel.simulate = simulate
@@ -141,6 +144,8 @@ def run_one(level, strategy, hours, seed, out, solver_limit=None):
             contextlib.redirect_stdout(io.StringIO()):
         game = Game("reference", "cow", level)
         if solver_limit:
+            if not hasattr(game.model, "model"):
+                raise SystemExit("--solver-limit only applies to the old GLPK solver (before step 1.2)")
             game.model.model.solver.configuration.timeout = int(solver_limit)  # GLPK needs int
         for hour in range(hours):
             solver.clear()
@@ -199,7 +204,7 @@ def name_of(level, strategy):
 
 
 def ref_dir(solver_limit):
-    return REF_DIR / (f"solver_limit_{solver_limit:g}s" if solver_limit else "game_default")
+    return REF_DIR / (f"solver_limit_{solver_limit:g}s" if solver_limit else "highs")
 
 
 def environment_info():
@@ -219,7 +224,7 @@ def record(only, solver_limit):
     summary_path = folder / "summary.json"
     summary = json.loads(summary_path.read_text()) if summary_path.exists() and only else {}
     summary["environment"] = environment_info()
-    summary["solver_time_limit_s"] = solver_limit or "game default (1 s)"
+    summary["solver_time_limit_s"] = solver_limit or "none (HiGHS, since step 1.2)"
     runs = summary.setdefault("runs", {})
     for level, strategy, hours in RUNS:
         name = name_of(level, strategy)

@@ -29,7 +29,7 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
   finding it addresses.
 - Simulation changes need a test or a before/after comparison of a headless game
   with a fixed seed: `uv run python tools/reference_runs.py compare` against
-  `tests/reference/solver_limit_60s/` with `--solver-limit 60` (see its README). Every difference must be explained in the pull
+  `tests/reference/highs/` (see its README). Every difference must be explained in the pull
   request; re-record the reference only on purpose. Report results honestly,
   including failed checks.
 - Biological parameters may be tuned for gameplay but must stay within the literature
@@ -41,7 +41,8 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
   out of logic code where possible.
 
 ## Known pitfalls
-- The solver has a 1 s wall-clock limit (`server/dynamic_model.py`): under load,
-  results depend on machine speed. Do not run many games in parallel for comparisons.
-- Transfer-reaction coefficients are cached at module level (`server/helpers.py`):
-  a second game in the same process behaves differently.
+- Fluxes are tiny (about 1e-7 to 1e-5), close to solver tolerances. `server/flux_problem.py`
+  scales all bounds by 1000 so the default tolerances are accurate; do not change the
+  scale or the tolerances without re-checking accuracy and speed (see the comments there).
+- `server/helpers.py` (old module-level coefficient cache) is no longer used by the game;
+  it is due for removal in plan step 1.3.
