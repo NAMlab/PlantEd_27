@@ -14,11 +14,14 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
 - `src/PlantEd/constants.py`: the one source for values client and server share (season
   days, costs, amounts, grid size, start values). `config.py`: client display only
   (screen, colours, sounds); `tests/unit/test_constants.py` checks no name is in both.
+- `src/PlantEd/bots/`: scripted bots (`BOTS`, `run_bot`: idle, random, balanced,
+  flowers_only, nature_like) and the rule checker (`rules.CheckedGame`). All bots on all
+  levels: `uv run python tools/bot_runs.py` (about 10 min, `tests/reference/bots/`).
 - `src/PlantEd/data/`: SBML model, weather data, images, sounds.
 - `src/PlantEd/tests/`: `unit/` (plant, soil, weather, metabolic model, core, constants),
   `rules/` (rules checked at every step of whole games: no negative pools, mass, water and
   nitrate balance, no growth without resources, reproducible) and `integration/` (real
-  websocket server). Run: `uv run pytest src/PlantEd/tests` (about 8 min; `rules/` about 6).
+  websocket server). Run: `uv run pytest src/PlantEd/tests` (about 6 min).
   A known bug gets a `xfail(strict=True)` test naming it, so fixing it makes the test pass.
 - `src/PlantEd/game.spec`: PyInstaller build for Windows.
 
