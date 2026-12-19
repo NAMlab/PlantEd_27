@@ -26,6 +26,7 @@ dependencies = [
   "scipy",
   "matplotlib",
   "requests",
+  "highspy>=1.16.1",
 ]
 
 [project.urls]

@@ -1,9 +1,8 @@
+import logging
 from pathlib import Path
 import cobra
-from cobra import Reaction
-from sympy import Add
-from PlantEd.server.helpers import normalize
 from PlantEd.server.environment import Environment
+from PlantEd.server.flux_problem import FluxProblem
 from PlantEd.constants import Vmax, Km, SLA_IN_SQUARE_METER_PER_GRAM
 
 fileDir = Path(__file__)
@@ -23,6 +22,23 @@ PHOTON = "Photon_tx_leaf"
 CO2 = "CO2_tx_leaf"
 STARCH_IN = "Starch_in_tx_stem"
 
+# Reactions whose sum is maximised, and which share the allocation constraints.
+ALLOCATION = [BIOMASS_ROOT, BIOMASS_STEM, BIOMASS_LEAF, BIOMASS_SEED, STARCH_OUT]
+# Fluxes the game reads after each solve.
+READ_FLUXES = ALLOCATION + [WATER, NITRATE, PHOTON, CO2, STARCH_IN]
+# Organ pairs connected by transfer reactions; their coefficients scale with organ mass.
+TRANSFERS = [("root", "stem"), ("stem", "leaf"), ("leaf", "seed")]
+
+logger = logging.getLogger(__name__)
+
+
+def transfer_reactions(model, organ_a, organ_b):
+    """(reaction id, [(metabolite id, original sign)]) for transfers between two organs."""
+    return [
+        (r.id, [(m.id, 1 if c > 0 else -1) for m, c in r.metabolites.items()])
+        for r in model.reactions.query(rf"\[{organ_a}\|{organ_b}\]")
+    ]
+
 
 class DynamicModel:
     def __init__(
@@ -34,11 +50,15 @@ class DynamicModel:
             ):
         self.environment: Environment = environment
         self.plant = plant
-        self.model = model.copy()
-        self.model.solver.configuration.timeout = 1  # avoid getting stuck in an infinite loop of numerical instability when working with seeds
+        # The COBRApy model is only read; the linear program lives in HiGHS.
+        self.lp = FluxProblem(model, objective_reactions=ALLOCATION, ratio_reactions=ALLOCATION)
+        self.transfers = {pair: transfer_reactions(model, *pair) for pair in TRANSFERS}
+        for pair, reactions in self.transfers.items():
+            assert reactions, f"No transfer reactions found between {pair}"
         self.time = start_time
-        self.set_objective()
         self.used_fluxes = None
+        self.solver_status = None  # status of the last solve, "optimal" if all went well
+        self.failed_solves = 0
 
         # initial percentages to set constraints
         percentages = {
@@ -112,17 +132,22 @@ class DynamicModel:
         self.set_bounds(WATER, (-1000, max_usable_water))
 
     def normalize_model(self):
-        root_mass = self.plant.root_mass
-        stem_mass = self.plant.stem_mass
-        leaf_mass = self.plant.leaf_mass
-        seed_mass = self.plant.seed_mass
-        normalize(
-            model=self.model,
-            root=root_mass,
-            stem=stem_mass,
-            leaf=leaf_mass,
-            seed=seed_mass,
-            )
+        """Scale transfer reactions with organ masses (fluxes are per gram of organ).
+
+        A transfer from organ a to organ b gets coefficient -mass_b on the metabolite
+        in a and +mass_a on the metabolite in b.
+        """
+        mass = {
+            "root": self.plant.root_mass,
+            "stem": self.plant.stem_mass,
+            "leaf": self.plant.leaf_mass,
+            "seed": self.plant.seed_mass,
+        }
+        for (a, b), reactions in self.transfers.items():
+            assert mass[a] > 0 and mass[b] > 0, f"Organ masses must be positive: {a}, {b}"
+            for reaction_id, metabolites in reactions:
+                for metabolite_id, sign in metabolites:
+                    self.lp.set_coefficient(metabolite_id, reaction_id, mass[a] if sign > 0 else -mass[b])
 
     def simulate(self, delta_t, percentages):
         # slim optimize best case
@@ -137,13 +162,20 @@ class DynamicModel:
               )
 
         self.normalize_model()
-        self.model.slim_optimize()
+        result = self.lp.solve(READ_FLUXES)
+        self.solver_status = result.status
+        if not result.optimal:
+            # No usable solution: this step has no metabolism (all fluxes 0).
+            self.failed_solves += 1
+            logger.warning("No optimal solution at t=%s s (status %s); step uses zero fluxes",
+                           self.time, result.status)
+        flux = result.fluxes
 
-        water_flux = self.model.reactions.get_by_id(WATER).flux
-        nitrate_flux = self.model.reactions.get_by_id(NITRATE).flux
-        photon_flux = self.model.reactions.get_by_id(PHOTON).flux
-        starch_in = self.model.reactions.get_by_id(STARCH_IN).flux
-        co2 = self.model.reactions.get_by_id(CO2).flux
+        water_flux = flux[WATER]
+        nitrate_flux = flux[NITRATE]
+        photon_flux = flux[PHOTON]
+        starch_in = flux[STARCH_IN]
+        co2 = flux[CO2]
 
         water_used = max(0, water_flux / self.get_bounds(WATER)[1]) if self.get_bounds(WATER)[1] > 0 else 0
         nitrate_used = nitrate_flux / self.get_bounds(NITRATE)[1] if self.get_bounds(NITRATE)[1] > 0 else 0
@@ -166,15 +198,15 @@ class DynamicModel:
             "photon_used": photon_used
             }
 
-        root_flux = self.model.reactions.get_by_id(BIOMASS_ROOT).flux
-        stem_flux = self.model.reactions.get_by_id(BIOMASS_STEM).flux
-        leaf_flux = self.model.reactions.get_by_id(BIOMASS_LEAF).flux
-        seed_flux = self.model.reactions.get_by_id(BIOMASS_SEED).flux
+        root_flux = flux[BIOMASS_ROOT]
+        stem_flux = flux[BIOMASS_STEM]
+        leaf_flux = flux[BIOMASS_LEAF]
+        seed_flux = flux[BIOMASS_SEED]
 
-        starch_out_flux = self.model.reactions.get_by_id(STARCH_OUT).flux
-        starch_in_flux = self.model.reactions.get_by_id(STARCH_IN).flux
+        starch_out_flux = flux[STARCH_OUT]
+        starch_in_flux = flux[STARCH_IN]
 
-        co2_flux = self.model.reactions.get_by_id(CO2).flux
+        co2_flux = flux[CO2]
 
         print(f"Output: \n"
               f"water_flux: {water_flux} \n"
@@ -266,107 +298,35 @@ class DynamicModel:
         self.set_bounds(STARCH_IN, (0, 0))
 
     def set_bounds(self, reaction, bounds):
-        self.model.reactions.get_by_id(reaction).bounds = bounds
+        self.lp.set_bounds(reaction, bounds)
 
     def get_bounds(self, reaction):
-        return self.model.reactions.get_by_id(reaction).bounds
-
-    def set_objective(self):
-        root: Reaction = self.model.reactions.get_by_id("Biomass_tx_root")
-        stem: Reaction = self.model.reactions.get_by_id("Biomass_tx_stem")
-        leaf: Reaction = self.model.reactions.get_by_id("Biomass_tx_leaf")
-        seed: Reaction = self.model.reactions.get_by_id("Biomass_tx_seed")
-        starch: Reaction = self.model.reactions.get_by_id("Starch_out_tx_stem")
-
-        objective = self.model.problem.Objective(
-            expression=Add(leaf.flux_expression)
-                       + Add(root.flux_expression)
-                       + Add(seed.flux_expression)
-                       + Add(stem.flux_expression)
-                       + Add(starch.flux_expression),
-            direction="max",
-            name="multi_objective",
-            )
-
-        self.model.objective = objective
+        return self.lp.get_bounds(reaction)
 
     def update_constraints(self, percentages):
+        """Allocation: switch organ and starch reactions on or off and fix their ratios.
+
+        For every pair of active reactions i, j:
+        flux_i * mass_i / percent_i = flux_j * mass_j / percent_j.
+        """
         constraint_starch_percentage = min(max(percentages["starch_percent"], 0), 95)
-        #print(constraint_starch_percentage, percentages)
-
-        root_reaction: Reaction = self.model.reactions.get_by_id(BIOMASS_ROOT)
-        stem_reaction: Reaction = self.model.reactions.get_by_id(BIOMASS_STEM)
-        leaf_reaction: Reaction = self.model.reactions.get_by_id(BIOMASS_LEAF)
-        seed_reaction: Reaction = self.model.reactions.get_by_id(BIOMASS_SEED)
-        starch_out_reaction: Reaction = self.model.reactions.get_by_id(STARCH_OUT)
-
-        names = ["root", "stem", "leaf", "seed", "starch_out"]
-        reactions = [
-            root_reaction,
-            stem_reaction,
-            leaf_reaction,
-            seed_reaction,
-            starch_out_reaction,
-            ]
         percentage = [
             float(percentages["root_percent"]),
             float(percentages["stem_percent"]),
             float(percentages["leaf_percent"]),
             float(percentages["seed_percent"]),
             float(constraint_starch_percentage),
-            ]
-
+        ]
         mass_organ = [
             self.plant.root_mass,
             self.plant.stem_mass,
             self.plant.leaf_mass,
             self.plant.seed_mass,
             self.plant.stem_mass,
-            ]
-
-        n_reactions = len(reactions)
-        cons = []
-
-        for i in range(0, n_reactions):
-            reaction = reactions[i]
-
-            if percentage[i] == 0:
-                # cannot transfer molecule into pool
-                bounds = (0, 0)
-                reaction.bounds = bounds
-
-                # skip iteration since no constraint needs to be set
-                # since the bounds already take care of setting reaction to 0
-            else:
-                # it's possible to transfer molecule into pool
-                # => set bounds in a way that molecule can be exported
-                bounds = (0, 1000)
-                reaction.bounds = bounds
-
-            for j in range(i + 1, n_reactions):
-                name = f"{names[i]}_and_{names[j]}"
-
-                # check for old constraint and remove them
-                old_cons = self.model.constraints.get(name)
-                if old_cons is not None:
-                    self.model.remove_cons_vars(old_cons)
-
-                # check if new constraint needs to be set in place (percentages != 0)
-                # and set them
-                if percentage[i] != 0 and percentage[j] != 0:
-                    constraint = self.model.problem.Constraint(
-                        (
-                                reactions[i].flux_expression * mass_organ[i] / percentage[i]
-                                - reactions[j].flux_expression
-                                * mass_organ[j]
-                                / percentage[j]
-                        ),
-                        lb=0,
-                        ub=0,
-                        name=name,
-                        )
-
-                    cons.append(constraint)
-
-        if cons:
-            self.model.add_cons_vars(cons)
+        ]
+        weights = []
+        for reaction, p, mass in zip(ALLOCATION, percentage, mass_organ):
+            # A reaction with 0 % cannot carry flux; otherwise it may export.
+            self.set_bounds(reaction, (0, 0) if p == 0 else (0, 1000))
+            weights.append(None if p == 0 else mass / p)
+        self.lp.set_ratios(weights)
