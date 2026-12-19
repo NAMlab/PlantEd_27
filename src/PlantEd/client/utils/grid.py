@@ -3,6 +3,7 @@ import pygame
 from numpy import ndarray
 
 from PlantEd.constants import MAX_NITRATE_PER_CELL
+from PlantEd.constants import ROOT_GRID_SIZE
 
 MINIMUM_CELL_AMOUNT_TO_DRAW: float = 0.1
 MAX_TO_DRAW: int = 20
@@ -13,7 +14,7 @@ class Grid:
             self,
             pos: tuple[int, int],
             screen_size: tuple[int, int],
-            grid_size: tuple[int, int] = (20, 6),
+            grid_size: tuple[int, int] = ROOT_GRID_SIZE,
             max_cell: int = MAX_NITRATE_PER_CELL
     ):
 

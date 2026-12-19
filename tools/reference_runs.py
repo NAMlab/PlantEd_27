@@ -33,13 +33,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 REF_DIR = ROOT / "tests" / "reference"
 
-# (level, strategy, hours). Full 25-day games on the default level, one week on the others,
+from PlantEd.constants import GAME_DAYS
+
+# (level, strategy, hours). Full games (GAME_DAYS) on the default level, one week on the others,
 # and a repeat of one run to document run-to-run reproducibility.
+FULL_GAME_HOURS = GAME_DAYS * 24
 RUNS = [
-    ("summer_low_nitrate", "idle", 600),
-    ("summer_low_nitrate", "balanced", 600),
-    ("summer_low_nitrate", "flowers", 600),
-    ("summer_low_nitrate", "random", 600),
+    ("summer_low_nitrate", "idle", FULL_GAME_HOURS),
+    ("summer_low_nitrate", "balanced", FULL_GAME_HOURS),
+    ("summer_low_nitrate", "flowers", FULL_GAME_HOURS),
+    ("summer_low_nitrate", "random", FULL_GAME_HOURS),
     ("summer_high_nitrate", "balanced", 168),
     ("spring_low_nitrate", "balanced", 168),
     ("spring_high_nitrate", "balanced", 168),

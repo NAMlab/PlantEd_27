@@ -6,7 +6,7 @@ import random
 import numpy as np
 
 from PlantEd.constants import TRICKLE_AMOUNT, MAX_WATER_PER_CELL, \
-    WATER_MIKROMOL_PER_GRAM, WATER_MIKROMOL_PER_LITER
+    WATER_MIKROMOL_PER_GRAM, WATER_MIKROMOL_PER_LITER, ROOT_GRID_SIZE
 
 # normal plant intake 83 (flux)
 
@@ -35,7 +35,7 @@ class MetaboliteGrid:
 
     def __init__(
             self,
-            grid_size: tuple[int, int] = (20, 6),
+            grid_size: tuple[int, int] = ROOT_GRID_SIZE,
             max_metabolite_cell: int = MAX_WATER_PER_CELL,
             preset_fill_amount: int = 0,
     ):

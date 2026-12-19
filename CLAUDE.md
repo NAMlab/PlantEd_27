@@ -9,7 +9,9 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
 - `src/PlantEd/client/`: pygame client. `start.py` starts server and client together.
 - `src/PlantEd/server/`: simulation. `dynamic_model.py` (metabolic model and solver),
   `plant.py` (organs), `environment.py`, `weather.py`, `game.py`, `server.py`.
-- `src/PlantEd/constants.py`, `config.py`: game constants (keep them in one place).
+- `src/PlantEd/constants.py`: the one source for values client and server share (season
+  days, costs, amounts, grid size, start values). `config.py`: client display only
+  (screen, colours, sounds); `tests/unit/test_constants.py` checks no name is in both.
 - `src/PlantEd/data/`: SBML model, weather data, images, sounds.
 - `src/PlantEd/tests/`: tests (mostly placeholders for now).
 - `src/PlantEd/game.spec`: PyInstaller build for Windows.

@@ -18,7 +18,7 @@ class Watering_can:
             finalize_shop_transaction: callable,
             cost: int,
             water_grid: Water_Grid = None,
-            amount: int = config.WATERING_CAN_AMOUNT,
+            amount: int = config.WATERING_CAN_POUR_AMOUNT,
             active=False,
             callback=None,
             play_sound=None,
