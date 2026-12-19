@@ -5,7 +5,26 @@ assumptions and initialization values that are not calculated dynamically.
 import math
 from typing import Final
 
-MAX_DAYS = 25
+###############################################################################
+# Season, game time and start values
+###############################################################################
+# This module is the one source for values the client and the server share.
+# config.py holds only client display settings (screen, colours, sounds).
+#
+# The plant is START_DAY days old when the game starts and the season ends on
+# day LAST_DAY of its life, so a game simulates GAME_DAYS days. The client clock
+# shows the plant's day, "Day 10/35" to "Day 35/35" (issue #15).
+START_DAY = 10
+GAME_DAYS = 25
+LAST_DAY = START_DAY + GAME_DAYS
+
+# Simulated seconds per model step on the server (one hour).
+SIMULATION_STEP_SECONDS = 3600
+
+# Green thumbs (the shop currency) at the start of a game.
+START_GREEN_THUMBS = 25
+
+# Soil grid: columns x depth rows, shared by water, nitrate and roots.
 ROOT_GRID_SIZE = (20, 6)
 
 MAX_TIME_RESPONSE = 2
@@ -42,8 +61,8 @@ MAX_WATER_POOL_PER_GRAMM = WATER_MIKROMOL_PER_GRAM * 0.4
 WATER_MIKROMOL_PER_LITER = WATER_MIKROMOL_PER_GRAM * 1000 / 100
 
 # 1.5 Tons of soil in one m³ -> PlantEd has exactly one -> 30% water, 500Kg -> 500 Litre -> 500000 Gram /18 -> 8333.333 Mol -> 8333.333/(20*6) = 70 Mol -> 70000000 Mikromol
-MAX_WATER_PER_CELL = 10000
-TRICKLE_AMOUNT: float = 1/100000
+MAX_WATER_PER_CELL = 10000  # micromol water per soil cell
+TRICKLE_AMOUNT: float = 1/100000  # fraction of a cell moving down per second
 
 ###############################################################################
 # Nitrate
@@ -67,7 +86,7 @@ MAX_NITRATE_INTAKE_IN_MICROMOL_PER_GRAM_ROOT_PER_SECOND = 0.00027     #0.00027
 
 
 # guiding paper has 50 mmol high /0.4 mmol low for a complete growth -> 5 per cell maybe? -> 50000 mikromol
-MAX_NITRATE_PER_CELL = 5     # 20*6 cells overall ->
+MAX_NITRATE_PER_CELL = 5     # micromol nitrate per soil cell (20*6 cells)
 
 Vmax = MAX_NITRATE_INTAKE_IN_MICROMOL_PER_GRAM_ROOT_PER_SECOND
 Km = 10 #400  # mikromol, Substrate density at which intake is 50% of max
@@ -86,7 +105,7 @@ SLA_IN_SQUARE_METER_PER_GRAM: Final[float] = 1/LMA_IN_GRAM_PER_SQUARE_METER
 
 
 # photon availability according to https://doi.org/10.1146/annurev-arplant-070221-024745
-PEAK_PHOTON = 2     # 1000 normally
+PEAK_PHOTON = 2     # 1000 normally; not used, the levels set photon_peak in server/game.py
 
 ###############################################################################
 # Plant initialization values
@@ -136,6 +155,7 @@ PERCENT_OF_MAX_POOL_USABLE_PER_SIMULATION_STEP = 0.005
 ###############################################################################
 # Shop Item Cost
 ###############################################################################
+# In green thumbs. The client shows these prices and the server charges them.
 
 LEAF_COST = 2
 BRANCH_COST = 2
@@ -149,8 +169,9 @@ SPRAYCAN_COST = 0
 ###############################################################################
 # Shop Item Effect
 ###############################################################################
-WATERING_CAN_AMOUNT = 30000  # mikromol
-NITRATE_FERTILIZE_AMOUNT = 15 # mikromol
+# What the server adds to the soil per purchase, split over the cells the player chose.
+WATERING_CAN_AMOUNT = 30000  # micromol water
+NITRATE_FERTILIZE_AMOUNT = 15 # micromol nitrate per selected cell, times its share
 
 def saturated_water_vapour_mol_per_m3(temperature_celsius: float) -> float:
     """Water vapour concentration of saturated air (mol/m³) at a temperature (°C).

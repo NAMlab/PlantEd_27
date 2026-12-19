@@ -7,7 +7,7 @@ import pandas
 
 from PlantEd.client.analysis import scoring
 from PlantEd.client.analysis.logger import Log
-from PlantEd.constants import MAX_DAYS, ROOT_COST, BRANCH_COST, LEAF_COST, FLOWER_COST, WATERING_CAN_COST, NITRATE_COST, \
+from PlantEd.constants import GAME_DAYS, SIMULATION_STEP_SECONDS, START_GREEN_THUMBS, ROOT_GRID_SIZE, ROOT_COST, BRANCH_COST, LEAF_COST, FLOWER_COST, WATERING_CAN_COST, NITRATE_COST, \
     Vmax, Km
 from PlantEd.server.plant import Plant
 from PlantEd.server.dynamic_model import DynamicModel
@@ -59,8 +59,8 @@ scenarios = {
 
 
 class Game:
-    def __init__(self, player_name, icon_name, level_name="spring_high_nitrate", start_time=0, resolution=3600,
-                 green_thumbs=25, seed=None):
+    def __init__(self, player_name, icon_name, level_name="spring_high_nitrate", start_time=0, resolution=SIMULATION_STEP_SECONDS,
+                 green_thumbs=START_GREEN_THUMBS, seed=None):
         # Everything random in a game (currently the root shapes) comes from this generator,
         # so a game with the same seed and inputs gives the same result, whatever ran before.
         # The weather has its own seed per level. Without a seed, each game is different.
@@ -77,13 +77,13 @@ class Game:
         self.resolution = resolution
         self.green_thumbs = green_thumbs
         self.time_left_from_last_simulation = 0  # seconds
-        self.plant = Plant(ground_grid_resolution=(20, 6), rng=self.rng)
+        self.plant = Plant(ground_grid_resolution=ROOT_GRID_SIZE, rng=self.rng)
         self.environment = Environment(start_time=self.time, scenario=scenarios[level_name])
         self.model = DynamicModel(self.environment, self.plant)
         self.running = True
 
     def check_game_end(self):
-        if self.time / (60 * 60 * 24) >= MAX_DAYS:
+        if self.time / (60 * 60 * 24) >= GAME_DAYS:
             self.running = False
 
     def force_end_game(self, message) -> dict:

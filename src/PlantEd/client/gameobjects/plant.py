@@ -14,7 +14,7 @@ from PlantEd import config
 from PlantEd import constants
 from PlantEd.client.camera import Camera
 from PlantEd.client.gameobjects.root_drawer import RootDrawer
-from PlantEd.constants import START_SUM_BIOMASS_GRAM
+from PlantEd.constants import START_SUM_BIOMASS_GRAM, START_GREEN_THUMBS
 from PlantEd.data.assets import AssetHandler
 from PlantEd.data.sound_control import SoundControl
 from PlantEd.client.gameobjects.shop import FloatingShop
@@ -95,7 +95,7 @@ class Plant:
             pos: tuple[float, float],
             water_grid_shape: tuple[int, int],
             water_grid_pos: tuple[float, float],
-            upgrade_points: int = 25,
+            upgrade_points: int = START_GREEN_THUMBS,
             sound_control: SoundControl = None,
             camera: Camera = None
     ):

@@ -3,6 +3,7 @@ import pygame
 from pygame import Rect, KEYDOWN, K_ESCAPE
 
 from PlantEd import config
+from PlantEd.constants import START_DAY, LAST_DAY
 from PlantEd.client.gameobjects.infobox_manager import InfoBoxManager
 from PlantEd.client.utils.icon_handler import IconHandler
 from PlantEd.data.sound_control import SoundControl
@@ -478,8 +479,8 @@ class UI:
 
     def draw_clock(self, s):
         days, hours, minutes = self.get_day_time()
-        output_string = "Day {0}/35 {1:02}:{2:02}".format(
-            days + 10, int(hours), int(minutes)
+        output_string = "Day {0}/{1} {2:02}:{3:02}".format(
+            days + START_DAY, LAST_DAY, int(hours), int(minutes)
         )
         clock_text = self.asset_handler.FONT_24.render(output_string, True, config.BLACK)
         pygame.draw.rect(

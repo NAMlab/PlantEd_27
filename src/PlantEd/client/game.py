@@ -17,7 +17,7 @@ from PlantEd.client.analysis import scoring, plot
 from PlantEd.client.camera import Camera
 from PlantEd.client.utils.icon_handler import IconHandler
 from PlantEd.client.utils.scores_handler import ScoreList, PlayerScore
-from PlantEd.constants import MAX_WATER_PER_CELL, ROOT_COST, BRANCH_COST, \
+from PlantEd.constants import GAME_DAYS, MAX_WATER_PER_CELL, ROOT_COST, BRANCH_COST, \
     FLOWER_COST, LEAF_COST, BUFFER_TIMER, MAX_TIME_RESPONSE
 from PlantEd.data.assets import AssetHandler
 from PlantEd.data.sound_control import SoundControl
@@ -467,7 +467,9 @@ class DefaultGameScene(object):
             self.camera.handle_event(e)
 
     def check_game_end(self, days):
-        if days > config.MAX_DAYS:
+        # The server ends the game after GAME_DAYS and says so in its response;
+        # this is only a fallback if that response never arrives.
+        if days > GAME_DAYS:
             pygame.event.post(pygame.event.Event(WIN))
 
     async def end_level(self, player_name, icon_name):

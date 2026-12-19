@@ -5,10 +5,8 @@ import pygame
 
 from PlantEd.data.assets import AssetHandler
 
-# seconds per simulation
-resolution = 360
-# until end of game
-MAX_DAYS = 35
+# Client display settings only. Values the client and the server share (season
+# length, costs, amounts, grid size) live in constants.py.
 
 SCREEN_WIDTH = 1920
 SCREEN_HEIGHT = 1080
@@ -17,12 +15,9 @@ SUN_POS_SPLINE_RES: int = 10000
 
 PLANT_POS = (SCREEN_WIDTH / 2, SCREEN_HEIGHT - SCREEN_HEIGHT / 5)
 
-# todo move somewhere else
-# WATERING CAN AMOUNT
-WATERING_CAN_AMOUNT = 3000000  # mikromol
-
-# NITRATE RATE
-NITRATE_FILL_CELL = 50  # mikromol
+# How long the watering can pours on screen: it pours half of this per second, so
+# 2 s. Display only: the water the plant gets is constants.WATERING_CAN_AMOUNT.
+WATERING_CAN_POUR_AMOUNT = 3000000
 
 
 def hex_color_to_float(hex_color):

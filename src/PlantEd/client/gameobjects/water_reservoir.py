@@ -5,6 +5,7 @@ import pygame
 
 from PlantEd.client.utils.gametime import GameTime
 from PlantEd.constants import MAX_WATER_PER_CELL
+from PlantEd.constants import ROOT_GRID_SIZE
 
 # normal plant intake 83 (flux)
 MINIMUM_CELL_AMOUNT_TO_DRAW: int = 20
@@ -26,7 +27,7 @@ class Water_Grid:
             self,
             pos: tuple[int, int],
             screen_size: [int, int],
-            grid_size: tuple[int, int] = (20, 6),
+            grid_size: tuple[int, int] = ROOT_GRID_SIZE,
             max_water_cell: int = MAX_WATER_PER_CELL
     ):
         self.pos = pos
