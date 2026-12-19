@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PlantEd import constants as c
 from PlantEd.server.game import Game
+from PlantEd.server.simulation import Simulation
 
 PACKAGE = Path(c.__file__).parent
 
@@ -33,13 +34,14 @@ def test_season_days():
 
 
 def test_server_defaults_come_from_constants():
-    defaults = inspect.signature(Game.__init__).parameters
-    assert defaults["resolution"].default == c.SIMULATION_STEP_SECONDS
-    assert defaults["green_thumbs"].default == c.START_GREEN_THUMBS
+    for cls in (Game, Simulation):
+        defaults = inspect.signature(cls.__init__).parameters
+        assert defaults["resolution"].default == c.SIMULATION_STEP_SECONDS
+        assert defaults["green_thumbs"].default == c.START_GREEN_THUMBS
 
 
 def test_server_game_ends_after_game_days():
-    game = Game.__new__(Game)  # only the end check, without building a plant and model
+    game = Simulation.__new__(Simulation)  # only the end check, without a plant and model
     game.running = True
     game.time = c.GAME_DAYS * 24 * 3600 - 1
     game.check_game_end()

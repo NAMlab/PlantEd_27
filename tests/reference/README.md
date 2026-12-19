@@ -6,7 +6,8 @@ these files and each difference can be explained in its pull request.
 ## Sets
 - **`highs/`: the current reference** (plan steps 1.2 to 1.4). The game solves with
   HiGHS directly, with no wall-clock limit, and all its randomness comes from
-  `Game(seed=42)`. Reruns are **bit-identical**: all 9 runs repeated with zero
+  the seed 42 (`Simulation(seed=42)`, the core without server or files since step 1.6;
+  its runs are identical to the recorded ones). Reruns are **bit-identical**: all 9 runs repeated with zero
   difference, also several games in one process. Every step was optimal; the slowest
   step took 0.8 s, and the whole set takes about 2.5 min.
   Re-recorded in step 1.3 (the starting root now comes from the seed) and in step 1.4
