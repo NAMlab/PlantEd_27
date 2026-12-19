@@ -51,7 +51,7 @@ COLUMNS = [
     "hour", "leaf_mass", "stem_mass", "root_mass", "seed_mass", "n_leaves", "n_branches",
     "n_roots", "n_seeds", "starch_pool", "water_pool", "nitrate_available", "water_available",
     "temperature", "humidity", "precipitation", "green_thumbs", "solver_status",
-    "solver_objective", "step_seconds",
+    "solver_objective", "step_seconds", "biomass_overflow",
 ]
 COMPARE_COLUMNS = ["leaf_mass", "stem_mass", "root_mass", "seed_mass", "starch_pool", "water_pool"]
 
@@ -162,6 +162,7 @@ def run_one(level, strategy, hours, seed, out, solver_limit=None):
                 state["nitrate_available"], state["water_available"], env["temperature"],
                 env["humidity"], env["precipitation"], state["green_thumbs"],
                 solver.get("status", ""), solver.get("objective", ""), round(seconds, 3),
+                sum(getattr(p, "biomass_overflow", {}).values()),  # gram that fit no organ (step 1.4)
             ])
         game.log.model_file.close()  # the game never closes its log file
 

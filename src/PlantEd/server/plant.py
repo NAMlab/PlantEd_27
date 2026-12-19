@@ -4,7 +4,7 @@ import numpy as np
 from PlantEd.constants import START_LEAF_BIOMASS_GRAM, START_STEM_BIOMASS_GRAM, \
     START_ROOT_BIOMASS_GRAM, START_SEED_BIOMASS_GRAM, MAXIMUM_LEAF_BIOMASS_GRAM, MAXIMUM_ROOT_BIOMASS_GRAM, \
     MAXIMUM_STEM_BIOMASS_GRAM, MAXIMUM_SEED_BIOMASS_GRAM, BRANCH_MASS_PER_SPOT, BRANCH_SPOTS_BASE, BRANCH_SPOTS_TOTAL
-from PlantEd.constants import MAX_WATER_POOL_PER_GRAMM, water_concentration_at_temp, \
+from PlantEd.constants import MAX_WATER_POOL_PER_GRAMM, saturated_water_vapour_mol_per_m3, \
     PERCENT_OF_POOL_USABLE_PER_SIMULATION_STEP, PERCENT_OF_MAX_POOL_USABLE_PER_SIMULATION_STEP, \
     MIMROMOL_STARCH_PER_GRAM_DRY_WEIGHT
 from PlantEd.server.root_generator import RootGenerator
@@ -35,6 +35,29 @@ class Seed:
         self.mass = mass
 
 
+def distribute_growth(organs, delta_mass, max_mass, grown=None):
+    """Split new biomass evenly between organs that are not full; mass is conserved.
+
+    An organ that would pass max_mass is filled up, and the rest of its share goes to
+    the other organs. Returns the biomass (gram) that did not fit into any organ.
+    Organs that could take mass are appended to `grown` if a list is given.
+    """
+    if delta_mass <= 0:
+        return 0.0
+    growable = [organ for organ in organs if organ.mass < max_mass]
+    if grown is not None:
+        grown.extend(growable)
+    # Fullest first, so that every later organ gets an equal share of what is left.
+    growable.sort(key=lambda organ: max_mass - organ.mass)
+    remaining = delta_mass
+    for i, organ in enumerate(growable):
+        share = remaining / (len(growable) - i)
+        added = min(share, max_mass - organ.mass)
+        organ.mass += added
+        remaining -= added
+    return remaining
+
+
 class Plant:
     def __init__(self, ground_grid_resolution, rng=None):
         self.leafs: list[Leaf] = [Leaf(0, START_LEAF_BIOMASS_GRAM)]
@@ -48,6 +71,8 @@ class Plant:
 
         self.seeds: list[Seed] = []
         self.seed_mass_base = START_SEED_BIOMASS_GRAM
+        # Biomass made by the model that did not fit into the organs (gram, summed over the game).
+        self.biomass_overflow = {"leaf": 0.0, "stem": 0.0, "root": 0.0, "seed": 0.0}
 
 
 
@@ -76,27 +101,7 @@ class Plant:
         return leaf_mass
 
     def update_leaf_mass(self, delta_leaf_mass):
-        if delta_leaf_mass <= 0 or len(self.leafs) <= 0:
-            return
-        growable_leafs = []
-        for leaf in self.leafs:
-            if leaf.mass < MAXIMUM_LEAF_BIOMASS_GRAM:
-                growable_leafs.append(leaf)
-        n_leafs_to_grow = len(growable_leafs)
-        if n_leafs_to_grow <= 0:
-            return
-        delta_each_leaf = delta_leaf_mass / n_leafs_to_grow
-        growable_leafs.sort(key=lambda leaf: leaf.mass)
-        for leaf in growable_leafs:
-            if leaf.mass + delta_each_leaf > MAXIMUM_LEAF_BIOMASS_GRAM:
-                leaf.mass = MAXIMUM_LEAF_BIOMASS_GRAM
-                overflow_mass = MAXIMUM_LEAF_BIOMASS_GRAM - leaf.mass + delta_each_leaf
-                n_leafs_to_grow -= 1
-                if n_leafs_to_grow <= 0:
-                    break
-                delta_each_leaf = (delta_leaf_mass + overflow_mass) / n_leafs_to_grow
-            else:
-                leaf.mass += delta_each_leaf
+        self.biomass_overflow["leaf"] += distribute_growth(self.leafs, delta_leaf_mass, MAXIMUM_LEAF_BIOMASS_GRAM)
 
     def get_leaf_mass_to_grow(self) -> float:
         leaf_mass_to_grow = MAXIMUM_LEAF_BIOMASS_GRAM*len(self.leafs) - self.leaf_mass
@@ -115,27 +120,10 @@ class Plant:
         return stem_mass
 
     def update_stem_mass(self, delta_stem_mass):
-        if delta_stem_mass <= 0 or len(self.branches) <= 0:
-            return
-        growable_branches = []
-        for branch in self.branches:
-            if branch.mass < MAXIMUM_STEM_BIOMASS_GRAM:
-                growable_branches.append(branch)
-        n_branches_to_grow = len(growable_branches)
-        if n_branches_to_grow <= 0:
-            return
-        delta_each_branch = delta_stem_mass / n_branches_to_grow
-        growable_branches.sort(key=lambda branch: branch.mass)
-        for branch in growable_branches:
-            if branch.mass + delta_each_branch > MAXIMUM_STEM_BIOMASS_GRAM:
-                branch.mass = MAXIMUM_STEM_BIOMASS_GRAM
-                overflow_mass = MAXIMUM_STEM_BIOMASS_GRAM - branch.mass + delta_each_branch
-                n_branches_to_grow -= 1
-                if n_branches_to_grow <= 0:
-                    break
-                delta_each_branch = (delta_stem_mass + overflow_mass) / n_branches_to_grow
-            else:
-                branch.mass += delta_each_branch
+        grown = []
+        self.biomass_overflow["stem"] += distribute_growth(self.branches, delta_stem_mass, MAXIMUM_STEM_BIOMASS_GRAM,
+                                                           grown=grown)
+        for branch in grown:
             if branch.spots < (branch.mass / BRANCH_MASS_PER_SPOT + BRANCH_SPOTS_BASE) and branch.spots <= BRANCH_SPOTS_TOTAL:
                 branch.spots += 1
 
@@ -160,28 +148,7 @@ class Plant:
         return root_mass
 
     def update_root_mass(self, delta_root_mass):
-        if delta_root_mass <= 0 or len(self.roots) <= 0:
-            return
-        growable_roots = []
-        for root in self.roots:
-            if root.mass < MAXIMUM_ROOT_BIOMASS_GRAM:
-                growable_roots.append(root)
-        n_roots_to_grow = len(growable_roots)
-        if n_roots_to_grow <= 0:
-            return
-        delta_each_root = delta_root_mass / n_roots_to_grow
-        growable_roots.sort(key=lambda root: root.mass)
-        for root in growable_roots:
-            if root.mass + delta_each_root > MAXIMUM_ROOT_BIOMASS_GRAM:
-                root.mass = MAXIMUM_ROOT_BIOMASS_GRAM
-                overflow_mass = MAXIMUM_ROOT_BIOMASS_GRAM - root.mass + delta_each_root
-                n_roots_to_grow -= 1
-                if n_roots_to_grow <= 0:
-                    break
-                delta_each_root = (delta_root_mass + overflow_mass) / n_roots_to_grow
-
-            else:
-                root.mass += delta_each_root
+        self.biomass_overflow["root"] += distribute_growth(self.roots, delta_root_mass, MAXIMUM_ROOT_BIOMASS_GRAM)
 
     def get_root_mass_to_grow(self) -> float:
         return MAXIMUM_ROOT_BIOMASS_GRAM*len(self.roots) - self.root_mass
@@ -208,30 +175,11 @@ class Plant:
         return seed_mass
 
     def update_seed_mass(self, delta_seed_mass):
-        if delta_seed_mass <= 0 or len(self.seeds) <= 0:
-            return
-        growable_seeds = []
-        for seed in self.seeds:
-            if seed.mass < MAXIMUM_SEED_BIOMASS_GRAM:
-                growable_seeds.append(seed)
-        n_seeds_to_grow = len(growable_seeds)
-        if n_seeds_to_grow <= 0:
-            return
-        delta_each_seed = delta_seed_mass / n_seeds_to_grow
-        growable_seeds.sort(key=lambda seed: seed.mass)
-        for seed in growable_seeds:
-            if seed.mass + delta_each_seed > MAXIMUM_SEED_BIOMASS_GRAM:
-                seed.mass = MAXIMUM_SEED_BIOMASS_GRAM
-                overflow_mass = MAXIMUM_SEED_BIOMASS_GRAM - seed.mass + delta_each_seed
-                n_seeds_to_grow -= 1
-                if n_seeds_to_grow <= 0:
-                    break
-                delta_each_seed = (delta_seed_mass + overflow_mass) / n_seeds_to_grow
-            else:
-                seed.mass += delta_each_seed
+        self.biomass_overflow["seed"] += distribute_growth(self.seeds, delta_seed_mass, MAXIMUM_SEED_BIOMASS_GRAM)
 
     def get_seed_mass_to_grow(self) -> float:
-        return MAXIMUM_SEED_BIOMASS_GRAM*len(self.seeds) - self.seed_mass
+        # Flowers only: seed_mass also contains the starting seed, which is not a flower.
+        return MAXIMUM_SEED_BIOMASS_GRAM*len(self.seeds) - sum(seed.mass for seed in self.seeds)
 
     def create_new_seed(self):
         id: int = len(self.seeds)
@@ -381,8 +329,9 @@ class Plant:
         RH = weather_state.humidity
         T = weather_state.temperature
 
-        In_Concentration = water_concentration_at_temp[int(T + 2)]
-        Out_Concentration = water_concentration_at_temp[int(T)]
+        # Leaf assumed 2 °C warmer than the air, saturated inside.
+        In_Concentration = saturated_water_vapour_mol_per_m3(T + 2)
+        Out_Concentration = saturated_water_vapour_mol_per_m3(T)
         new_transpiration_factor = K * (In_Concentration - Out_Concentration * RH / 100)
 
         transpiration_factor = new_transpiration_factor

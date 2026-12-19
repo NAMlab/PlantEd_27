@@ -79,7 +79,9 @@ class MetaboliteGrid:
             # in mirkomol per second
             visual_pleasing_factor = 10
             rain_per_cell = float(((rain / 3600) * WATER_MIKROMOL_PER_LITER) / self.grid.shape[1])
-            self.grid[:, 0] += int((rain_per_cell/visual_pleasing_factor) * time_in_s)
+            added = int((rain_per_cell/visual_pleasing_factor) * time_in_s)
+            # A cell cannot hold more than its maximum; the rest runs off (issue #9).
+            self.grid[:, 0] = np.minimum(self.grid[:, 0] + added, self.max_metabolite_cell)
 
     def available_absolute(self, root_grid: np.ndarray) -> int:
 
