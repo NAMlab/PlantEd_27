@@ -10,8 +10,11 @@ class RootGenerator:
     def __init__(
             self,
             start_pos: tuple[int, int] = (10, 0),
-            delta_mass_to_get_grid: float = MAXIMUM_ROOT_BIOMASS_GRAM/20
+            delta_mass_to_get_grid: float = MAXIMUM_ROOT_BIOMASS_GRAM/20,
+            rng: random.Random = None,
     ):
+        # Own random generator: root shapes must not depend on other code using `random`.
+        self.rng = rng if rng is not None else random.Random()
         self.start_pos = start_pos
         self.delta_mass_to_get_grid = delta_mass_to_get_grid
         self.root_grid_size = ROOT_GRID_SIZE
@@ -121,6 +124,7 @@ class RootGenerator:
             n_branches=self.root_classes[tier]["n_branches"],
             n_segments=self.root_classes[tier]["n_segments"],
             stop_upward=self.root_classes[tier]["stop_upward"],
+            rng=self.rng,
         )
 
         root_list.append(root_structure)
@@ -131,7 +135,7 @@ class RootGenerator:
                 tier=root_structure.tier + 1,
                 start_mass=start_mass + (end_mass - start_mass) * t,
                 end_mass=root_structure.end_mass,
-                direction=get_ortogonal(root_structure.direction),
+                direction=get_ortogonal(root_structure.direction, self.rng),
                 start_pos=root_structure.get_pos_at_t(t_branch=t),
             )
         return root_list
@@ -171,7 +175,9 @@ class RootStructure:
             n_branches: int = 0,
             n_segments: int = 5,
             stop_upward: bool = True,
+            rng: random.Random = None,
     ):
+        self.rng = rng if rng is not None else random.Random()
         self.root_id = root_id
         self.tier = tier
         self.tries = tries
@@ -185,8 +191,8 @@ class RootStructure:
         self.n_branches = n_branches
         self.stop_upward = stop_upward
 
-        self.branches_t: list[float] = [random.random() for _ in range(n_branches)]
-        self.segments_t: list[float] = [random.random() for _ in range(n_segments)]
+        self.branches_t: list[float] = [self.rng.random() for _ in range(n_branches)]
+        self.segments_t: list[float] = [self.rng.random() for _ in range(n_segments)]
         self.segments_t.sort()
         self.segments_t.append(1)  # add ending
         self.segments: list[tuple[float, float]] = [self.start_pos]
@@ -266,7 +272,8 @@ class RootStructure:
                 previous_direction=self.direction,
                 gravity_effect=self.gravity_effect,
                 num_tries=self.tries,
-                stop_upwards=self.stop_upward)
+                stop_upwards=self.stop_upward,
+                rng=self.rng)
             random_point = (random_direction[0] * length, random_direction[1] * length)
 
             next_pos = (random_point[0] + previous_pos[0], random_point[1] + previous_pos[1])
@@ -275,8 +282,8 @@ class RootStructure:
             previous_pos = next_pos
             t_sum_previous += delta_t
 
-def get_ortogonal(v1):
-    flip = random.randint(0, 1) * 2 - 1
+def get_ortogonal(v1, rng=random):
+    flip = rng.randint(0, 1) * 2 - 1
     orthogonal_vector = (-v1[1] * flip, v1[0])
     return orthogonal_vector
 
@@ -286,7 +293,7 @@ def add_vector(vector_a: tuple[float, float], vector_b: tuple[float, float]) -> 
 
 
 def semi_random_vector(previous_direction: tuple[float, float], gravity_effect: float, num_tries: int,
-                       stop_upwards: bool = False) -> Union[None, tuple[float, float]]:
+                       stop_upwards: bool = False, rng=random) -> Union[None, tuple[float, float]]:
     # Normalize the desired direction
     gravity_vector = (0, gravity_effect)
     previous_direction = normalize_vector(previous_direction)
@@ -299,9 +306,9 @@ def semi_random_vector(previous_direction: tuple[float, float], gravity_effect: 
     for _ in range(num_tries):
         # Generate a random 2D vector
         if stop_upwards:
-            random_vector = [random.uniform(-1, 1), random.uniform(0, 1)]
+            random_vector = [rng.uniform(-1, 1), rng.uniform(0, 1)]
         else:
-            random_vector = [random.uniform(-1, 1), random.uniform(-1, 1)]
+            random_vector = [rng.uniform(-1, 1), rng.uniform(-1, 1)]
         random_vector = normalize_vector(random_vector)
 
         # Calculate the angle between the random vector and the desired direction

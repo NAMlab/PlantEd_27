@@ -1,5 +1,6 @@
 import json
 import multiprocessing
+import socket
 import time
 import unittest
 from multiprocessing import Process
@@ -102,7 +103,17 @@ class TestAsyncServerResponse(unittest.IsolatedAsyncioTestCase):
         multiprocessing.set_start_method('spawn')
         self.server_process = Process(target=server.start)
         self.server_process.start()
-        time.sleep(1)
+        # The server needs a few seconds to start (it reads the SBML model on import):
+        # wait until it accepts connections instead of a fixed 1 s.
+        deadline = time.time() + 60
+        while True:
+            try:
+                socket.create_connection(("localhost", 8765), timeout=1).close()
+                break
+            except OSError:
+                if time.time() > deadline or not self.server_process.is_alive():
+                    raise
+                time.sleep(0.2)
 
     async def asyncTearDown(self):
         # Stop the server after the test

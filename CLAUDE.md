@@ -44,5 +44,9 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
 - Fluxes are tiny (about 1e-7 to 1e-5), close to solver tolerances. `server/flux_problem.py`
   scales all bounds by 1000 so the default tolerances are accurate; do not change the
   scale or the tolerances without re-checking accuracy and speed (see the comments there).
-- `server/helpers.py` (old module-level coefficient cache) is no longer used by the game;
-  it is due for removal in plan step 1.3.
+- Randomness: everything random in a game must come from `Game(seed=...)` (`game.rng`),
+  never from the global `random` or `np.random`, so games are reproducible and do not
+  influence each other (`tests/unit/test_game_isolation.py`). The weather has its own
+  seed per level.
+- The random shape of the first root strongly changes the outcome (up to 1.8x seed
+  mass with the same inputs): compare runs only with the same seed.

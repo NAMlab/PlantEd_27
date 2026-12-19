@@ -34,7 +34,7 @@ class WeatherSimulator:
     ):
         super().__init__()
         if seed is None:
-            seed = random.randint(0, 100)
+            seed = random.Random().randint(0, 100)
         self.seed = seed
 
         self.temp_min = data["temp 2m avg"].min()
@@ -115,7 +115,9 @@ class WeatherSimulator:
             end_hour: Last hour for which the weather is to be simulated.
                 If not already done, the weather will also be simulated for all previous hours.
         """
-        random.seed(self.seed)
+        # Own generator, restarted from the seed on every call as before, so the weather is
+        # unchanged; it no longer reseeds the global `random` used by other code.
+        rng = random.Random(self.seed)
 
         for hour in range(self.latest_hour + 1, end_hour + 1, 1):
             curr_temp = self.temp_min + self.curr_temp_bin * self.temp_step
@@ -134,7 +136,7 @@ class WeatherSimulator:
             next_state_probs = {
                 k: v for k, v in next_state_probs.items() if v > 0
             }  # remove zero-probability states
-            next_state = random.choices(
+            next_state = rng.choices(
                 list(next_state_probs.keys()),
                 list(next_state_probs.values()),
             )[0]
