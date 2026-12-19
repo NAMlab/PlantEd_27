@@ -7,8 +7,10 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
 
 ## Layout
 - `src/PlantEd/client/`: pygame client. `start.py` starts server and client together.
-- `src/PlantEd/server/`: simulation. `dynamic_model.py` (metabolic model and solver),
-  `plant.py` (organs), `environment.py`, `weather.py`, `game.py`, `server.py`.
+- `src/PlantEd/server/`: simulation. `simulation.py` is the core (`Simulation`, `run_game`):
+  no network, files or score upload. `game.py` adds the log file and score upload for
+  the websocket `server.py`. Also `dynamic_model.py` (metabolic model and solver),
+  `plant.py` (organs), `environment.py`, `weather.py`.
 - `src/PlantEd/constants.py`: the one source for values client and server share (season
   days, costs, amounts, grid size, start values). `config.py`: client display only
   (screen, colours, sounds); `tests/unit/test_constants.py` checks no name is in both.
@@ -37,7 +39,8 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
 - Biological parameters may be tuned for gameplay but must stay within the literature
   range. Every deviation goes into the "game scaling" table with source and reason.
 - Score = seed mass, for human players and bots alike.
-- Never trigger a score upload to `planted.ipk-gatersleben.de` from tests or bots.
+- Never trigger a score upload to `planted.ipk-gatersleben.de` from tests or bots: they
+  use `server/simulation.py` (`Simulation` or `run_game`), not `server/game.py`.
 - Do not add material imitating real people (the old "Sir David" narrator is being removed).
 - User-facing text will be translated into English, German and Polish: keep strings
   out of logic code where possible.
@@ -46,7 +49,7 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
 - Fluxes are tiny (about 1e-7 to 1e-5), close to solver tolerances. `server/flux_problem.py`
   scales all bounds by 1000 so the default tolerances are accurate; do not change the
   scale or the tolerances without re-checking accuracy and speed (see the comments there).
-- Randomness: everything random in a game must come from `Game(seed=...)` (`game.rng`),
+- Randomness: everything random in a game must come from `Simulation(seed=...)` (`.rng`),
   never from the global `random` or `np.random`, so games are reproducible and do not
   influence each other (`tests/unit/test_game_isolation.py`). The weather has its own
   seed per level.

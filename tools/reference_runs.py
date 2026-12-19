@@ -118,7 +118,7 @@ def run_one(level, strategy, hours, seed, out, solver_limit=None):
     # (plan step 1.3), so leftover use of the global generators would show as differences.
 
     from PlantEd.server.dynamic_model import DynamicModel
-    from PlantEd.server.game import Game
+    from PlantEd.server.simulation import Simulation
 
     solver = {}
     original_simulate = DynamicModel.simulate
@@ -141,10 +141,9 @@ def run_one(level, strategy, hours, seed, out, solver_limit=None):
     play = STRATEGIES[strategy]
     rows, error = [], None
 
-    # The game writes logs to ./data/finished_games: keep them out of the repository.
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, contextlib.chdir(tmp), \
-            contextlib.redirect_stdout(io.StringIO()):
-        game = Game("reference", "cow", level, seed=seed)
+    # The simulation core writes no files and uploads nothing (plan step 1.6).
+    with contextlib.redirect_stdout(io.StringIO()):
+        game = Simulation(level, seed=seed)
         if solver_limit:
             if not hasattr(game.model, "model"):
                 raise SystemExit("--solver-limit only applies to the old GLPK solver (before step 1.2)")
@@ -153,7 +152,7 @@ def run_one(level, strategy, hours, seed, out, solver_limit=None):
             solver.clear()
             start = time.perf_counter()
             try:
-                state = game.update(play(game, hour, rng))
+                state = game.step(play(game, hour, rng))
             except Exception as exc:  # keep the rows recorded so far
                 error = f"hour {hour}: {type(exc).__name__}: {exc}"
                 break
@@ -167,7 +166,6 @@ def run_one(level, strategy, hours, seed, out, solver_limit=None):
                 solver.get("status", ""), solver.get("objective", ""), round(seconds, 3),
                 sum(getattr(p, "biomass_overflow", {}).values()),  # gram that fit no organ (step 1.4)
             ])
-        game.log.model_file.close()  # the game never closes its log file
 
     with open(out, "w", newline="") as f:
         writer = csv.writer(f)
