@@ -15,8 +15,10 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
   days, costs, amounts, grid size, start values). `config.py`: client display only
   (screen, colours, sounds); `tests/unit/test_constants.py` checks no name is in both.
 - `src/PlantEd/data/`: SBML model, weather data, images, sounds.
-- `src/PlantEd/tests/`: `unit/` (plant, soil, weather, metabolic model, core, constants) and
-  `integration/` (real websocket server). Run: `uv run pytest src/PlantEd/tests` (about 2 min).
+- `src/PlantEd/tests/`: `unit/` (plant, soil, weather, metabolic model, core, constants),
+  `rules/` (rules checked at every step of whole games: no negative pools, mass, water and
+  nitrate balance, no growth without resources, reproducible) and `integration/` (real
+  websocket server). Run: `uv run pytest src/PlantEd/tests` (about 8 min; `rules/` about 6).
   A known bug gets a `xfail(strict=True)` test naming it, so fixing it makes the test pass.
 - `src/PlantEd/game.spec`: PyInstaller build for Windows.
 

@@ -109,7 +109,7 @@ def test_drain_nothing():
     assert (grid.grid == 1000).all()
 
 
-@pytest.mark.xfail(strict=True, reason="Found in step 2.1: when more is asked than the roots reach, "
+@pytest.mark.xfail(strict=True, reason="Issue #41, found in step 2.1: when more is asked than the roots reach, "
                    "drain() empties whole cells, also the part the roots do not reach (and divides "
                    "by zero on the way, which numpy turns into inf without an error).")
 def test_drain_never_takes_more_than_the_roots_reach():
