@@ -110,7 +110,7 @@ def test_available_starch_scales_with_the_slider(plant):
         plant.calc_available_starch_in_mol_per_gram_and_time(-100, 0)
 
 
-@pytest.mark.xfail(strict=True, reason="Found in step 2.1: the starch limit is divided by root mass, "
+@pytest.mark.xfail(strict=True, reason="Issue #40, found in step 2.1: the starch limit is divided by root mass, "
                    "but the model applies it per gram of stem (Starch_in_tx_stem), so the plant can use "
                    "stem/root times the intended share of its pool per step.")
 def test_starch_used_per_step_is_the_intended_share(plant):
