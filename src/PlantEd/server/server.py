@@ -29,7 +29,7 @@ class Server:
             icon_name=command["icon_name"],
             level_name=command["level_name"],
         )
-        return {"level loaded": self.game.level_name}
+        return {"level loaded": self.game.level_name, "path_to_logs": self.game.path_to_logs}
 
     def close_level(self, message) -> dict:
         print("close level")

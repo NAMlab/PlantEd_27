@@ -9,8 +9,8 @@ error output, slow server answers and frame times in OUT_DIR/report.json.
 
 Safety: the score upload and the high-score download are replaced with stubs in both
 processes, so nothing is sent to planted.ipk-gatersleben.de (CLAUDE.md). Both processes
-run with OUT_DIR as working directory, so game logs land there, and options.json is
-restored afterwards.
+use OUT_DIR/data as their data folder (PLANTED_DATA_DIR), so settings and game logs of a run
+stay there.
 """
 import argparse
 import asyncio
@@ -23,10 +23,8 @@ import time
 import traceback
 from pathlib import Path
 
-from PlantEd import config as _config
 
-OPTIONS = Path(_config.__file__).parent / "options.json"
-SCREEN = (1600, 900)
+SCREEN = [1600, 900]  # set from --size
 
 
 def block_network(record_file, offline=False):
@@ -181,6 +179,7 @@ def main():
     parser.add_argument("--fail-at-step", type=int, help="make this server step raise once")
     parser.add_argument("--drop-steps", default="", help="e.g. 8,9,10: close the connection unanswered")
     parser.add_argument("--offline", action="store_true", help="the upload stub reports failure")
+    parser.add_argument("--size", default="1600x900", help="screen size, e.g. 1280x720")
     parser.add_argument("--max-seconds", type=float, default=1800)
     args = parser.parse_args()
 
@@ -189,7 +188,9 @@ def main():
     if not args.window:
         os.environ["SDL_VIDEODRIVER"] = "dummy"
     os.environ["SDL_AUDIODRIVER"] = "dummy"
-    backup = OPTIONS.read_bytes()
+    # Settings, game logs and the model cache of this run stay in OUT_DIR (step 3.4).
+    os.environ["PLANTED_DATA_DIR"] = str(out / "data")
+    started_at = time.time()
 
     multiprocessing.set_start_method("spawn", force=True)
     server = multiprocessing.Process(target=run_server, args=(str(out), args.fail_at_step,
@@ -201,9 +202,14 @@ def main():
     os.chdir(out)
     block_network(str(out / "blocked_calls.jsonl"))
     import pygame
-    pygame.display.Info = lambda: type("Info", (), {"current_w": SCREEN[0], "current_h": SCREEN[1]})()
+    size = tuple(int(n) for n in args.size.split("x"))
+    SCREEN[:] = size  # scripts read the current size from here
+    from tools import playthrough as as_module  # this file runs as __main__: the scripts' copy
+    as_module.SCREEN[:] = size
+    pygame.display.Info = lambda: type("Info", (), {"current_w": size[0], "current_h": size[1]})()
 
     driver = Driver(out, SCRIPTS[args.script])
+    driver.started = started_at
     driver.server = server
     log = open(out / "client_output.txt", "w", buffering=1)
     real_stdout = sys.stdout
@@ -218,7 +224,6 @@ def main():
         server.terminate()
         server.join()
         os.chdir(cwd)
-        OPTIONS.write_bytes(backup)
     (out / "report.json").write_text(json.dumps(driver.report, indent=2))
     print(json.dumps({k: v for k, v in driver.report.items() if k != "screenshots"}, indent=2))
     print(f"{len(driver.shots)} screenshots in {out}")

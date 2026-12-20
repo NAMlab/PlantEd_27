@@ -35,7 +35,7 @@ class Card:
             "{}".format(name), True, config.WHITE
         )
         self.score_label = self.asset_handler.FONT_36.render(
-            "Score: {:.5f}".format(score), True, config.WHITE
+            "Best score: {:.2f} g".format(score), True, config.WHITE
         )
         self.keyword_labels = self.asset_handler.FONT_28.render(
             "{}".format(keywords), True, config.WHITE

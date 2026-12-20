@@ -1,6 +1,12 @@
+import functools
+import hashlib
 import logging
+import pickle
 from pathlib import Path
+
 import cobra
+
+from PlantEd import paths
 from PlantEd.server.environment import Environment
 from PlantEd.server.flux_problem import FluxProblem
 from PlantEd.constants import Vmax, Km, SLA_IN_SQUARE_METER_PER_GRAM
@@ -40,14 +46,46 @@ def transfer_reactions(model, organ_a, organ_b):
     ]
 
 
+SBML_FILE = script_dir.parent / "data/PlantEd_model.sbml"
+
+
+@functools.lru_cache(maxsize=1)
+def load_model() -> cobra.Model:
+    """The metabolic model, read once per process; only read, never changed.
+
+    Parsing the SBML file takes about 3 s, so the parsed model is kept as a pickle in the
+    user's cache folder, named after the file's content and the COBRApy version: a changed
+    model or library is read from the SBML file again (step 3.4)."""
+    sbml = SBML_FILE.read_bytes()
+    key = hashlib.sha256(sbml).hexdigest()[:16]
+    cached = paths.cache_dir() / f"model_{key}_cobra{cobra.__version__}.pickle"
+    if cached.exists():
+        try:
+            with open(cached, "rb") as f:
+                return pickle.load(f)
+        except Exception:  # damaged or from another version: read the SBML file again
+            logger.warning("model cache %s unreadable, reading SBML", cached)
+    model = cobra.io.read_sbml_model(SBML_FILE)
+    try:
+        temporary = cached.with_suffix(".tmp")
+        with open(temporary, "wb") as f:
+            pickle.dump(model, f, protocol=pickle.HIGHEST_PROTOCOL)
+        temporary.replace(cached)  # never leave a half-written cache behind
+    except OSError:
+        logger.warning("could not write model cache %s", cached)
+    return model
+
+
 class DynamicModel:
     def __init__(
             self,
             environment,
             plant,
-            model=cobra.io.read_sbml_model(script_dir.parent / "data/PlantEd_model.sbml"),
+            model=None,
             start_time=0
             ):
+        if model is None:
+            model = load_model()
         self.environment: Environment = environment
         self.plant = plant
         # The COBRApy model is only read; the linear program lives in HiGHS.

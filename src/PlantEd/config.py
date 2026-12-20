@@ -1,6 +1,8 @@
 import json
 import random
 from pathlib import Path
+
+from PlantEd import paths
 import pygame
 
 from PlantEd.data.assets import AssetHandler
@@ -26,10 +28,19 @@ def hex_color_to_float(hex_color):
 
 
 def load_options():
-    fileDir = Path(__file__).parent / "options.json"
-
-    with open(fileDir) as convert_file:
+    """The player's settings: the packaged defaults (options.json, never written), updated
+    with the player's own file in the user data folder (issue #26)."""
+    with open(Path(__file__).parent / "options.json") as convert_file:
         options = json.load(convert_file)
+    user_file = paths.options_file()
+    if user_file.exists():
+        try:
+            options.update(json.loads(user_file.read_text()))
+        except (OSError, ValueError):
+            pass  # a damaged settings file: start from the defaults
+    if not options.get("name"):  # first start: every player gets their own random name
+        options["name"] = randomize_name()
+        write_options(options)
     return options
 
 
@@ -56,10 +67,7 @@ def write_infobox(infoboxes):
 
 
 def write_options(options):
-    fileDir = Path(__file__).parent / "options.json"
-
-    with open(fileDir, "w") as convert_file:
-        convert_file.write(json.dumps(options))
+    paths.options_file().write_text(json.dumps(options))
 
 
 def write_dict(dict, path):

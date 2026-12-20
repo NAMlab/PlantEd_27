@@ -1123,12 +1123,19 @@ class Slider:
                 self.h - self.slider_h,
             ),
         )
+        # a dark outline keeps the light track visible against the day sky (issue #55)
+        pygame.draw.rect(
+            border,
+            (40, 40, 40, 200),
+            (w / 2 - self.w / 2, self.slider_h / 2, self.w, self.h - self.slider_h),
+            width=1,
+        )
 
         # draw slider
         pygame.draw.rect(border, slider_color, self.get_slider_rect_local())
         if self.font is not None:
             msg = self.font.render(
-                "{:02.0f}".format(self.get_percentage()), 1, (0, 0, 0)
+                "{:.0f}".format(self.get_percentage()), 1, (0, 0, 0)
                 )
             border.blit(
                 msg, msg.get_rect(center=self.get_slider_rect_local().center)
@@ -1276,7 +1283,7 @@ class NegativeSlider:
         # draw slider
         pygame.draw.rect(border, slider_color, self.get_slider_rect_local())
         msg = self.font.render(
-            "{:02.0f}".format(self.get_percentage()), 1, (0, 0, 0)
+            "{:.0f}".format(self.get_percentage()), 1, (0, 0, 0)
         )
         border.blit(
             msg, msg.get_rect(center=self.get_slider_rect_local().center)

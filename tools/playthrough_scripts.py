@@ -277,7 +277,8 @@ def start_fastest(d):
 
 def quit_from_pause_menu(d):
     yield after_frames(2), lambda m: d.key(pygame.K_ESCAPE)
-    yield after_frames(10), lambda m: d.click((950, 700))  # QUIT GAME
+    quit_button = (SCREEN[0] // 2 + 150, int(SCREEN[1] / 3.4 + 430 + 20 + 25))  # ui.py pause menu
+    yield after_frames(10), lambda m: d.click(quit_button)
     yield after_frames(120), lambda m: (d.shot(m.screen, "after_quit"), d.note(f"scene after quit: {type(m.scene).__name__}"))
 
 
@@ -335,3 +336,29 @@ def upload_consent(d):
 
 
 SCRIPTS["upload_consent"] = upload_consent
+
+
+def sizes(d):
+    """Screens at the current --size, and how long loading takes."""
+    import time as _time
+    d.report["timing"] = {}
+    started = {}
+    yield after_frames(1), lambda m: d.report["timing"].update(title_shown_s=round(_time.time() - d.started, 1))
+    yield after_frames(20), shot(d, "title")
+    centre = (SCREEN[0] // 2, SCREEN[1] // 2)
+    yield after_frames(1), lambda m: d.move(centre)
+    yield after_frames(5), lambda m: (started.update(t=_time.time()), d.click(centre))
+    yield in_scene("DefaultGameScene"), lambda m: d.report["timing"].update(
+        game_scene_s=round(_time.time() - started["t"], 1))
+    yield (lambda m: m.scene.level_loaded), lambda m: d.report["timing"].update(
+        level_loaded_s=round(_time.time() - started["t"], 1))
+    yield (lambda m: m.scene.level_loaded and game_hours(m) > 1.2 and not m.scene.request_running), \
+        lambda m: d.report["timing"].update(first_step_s=round(_time.time() - started["t"], 1))
+    yield after_frames(60), shot(d, "game")
+    yield after_frames(1), lambda m: d.key(pygame.K_ESCAPE)
+    yield after_frames(10), shot(d, "pause")
+    yield after_frames(1), lambda m: d.key(pygame.K_ESCAPE)
+    yield from quit_from_pause_menu(d)
+
+
+SCRIPTS["sizes"] = sizes

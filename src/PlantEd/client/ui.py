@@ -37,6 +37,14 @@ Below: 4 Organs, Production
 """
 
 
+
+def format_mass(grams: float) -> str:
+    """Dry mass for the player: grams, or milligrams below 0.1 g (issue #53)."""
+    if grams < 0.1:
+        return "{:.0f} mg".format(grams * 1000)
+    return "{:.2f} g".format(grams)
+
+
 class UI:
     def __init__(
             self,
@@ -348,7 +356,7 @@ class UI:
             pygame.draw.rect(
                 screen,
                 config.RED,
-                (0, 0, config.SCREEN_WIDTH, config.SCREEN_HEIGHT),
+                (0, 0, *screen.get_size()),
                 8,
             )
         '''if self.plant.danger_mode:
@@ -452,8 +460,8 @@ class UI:
         #biomass_text = self.asset_handler.FONT.render("Mass:", True, (0, 0, 0))
         #s.blit(biomass_text, dest=(topleft[0] + 10, topleft[1] + 6))
         biomass = self.asset_handler.FONT_24.render(
-            "{:.2f} x10⁻² gDW".format(self.plant.get_biomass() * factor), True, (0, 0, 0)
-        )  # title
+            format_mass(self.plant.get_biomass()), True, (0, 0, 0)
+        )  # dry mass in grams (issue #53)
         s.blit(
             biomass,
             dest=(topleft[0] + 460 - biomass.get_width(), topleft[1] + 6),
@@ -479,34 +487,20 @@ class UI:
 
     def draw_clock(self, s):
         days, hours, minutes = self.get_day_time()
-        output_string = "Day {0}/{1} {2:02}:{3:02}".format(
-            days + START_DAY, LAST_DAY, int(hours), int(minutes)
+        # One line, so time, humidity and temperature can never overlap (issue #52).
+        output_string = "Day {0}/{1}  {2:02}:{3:02}    {4:.0f} °C    {5:.0f} %".format(
+            days + START_DAY, LAST_DAY, int(hours), int(minutes), self.temperature, self.humidity
         )
-        clock_text = self.asset_handler.FONT_24.render(output_string, True, config.BLACK)
-        pygame.draw.rect(
-            s,
-            config.WHITE,
-            Rect(self.screen_width / 2 - 140, 10, 280, 40),
-            border_radius=3,
-        )
-        s.blit(
-            clock_text,
-            (self.screen_width / 2 - clock_text.get_width() / 2, 16),
-        )
-
-        humidity_label = self.asset_handler.FONT_24.render(
-            "{:.0f} %".format(self.humidity), True, config.BLACK
-        )
-        temperature_label = self.asset_handler.FONT_24.render("{:.0f} °C".format(self.temperature), True, config.BLACK)
-
-        s.blit(
-            humidity_label,
-            ((self.screen_width / 2 - 110) - humidity_label.get_width() / 2, 16),
-        )
-        s.blit(
-            temperature_label,
-            ((self.screen_width / 2 + 110) - temperature_label.get_width() / 2, 16),
-        )
+        # Between the name box (480 px from the left) and the stomata box (480 px from the
+        # right): a smaller font on narrow screens (step 3.4).
+        space = self.screen_width - 2 * 480 - 20
+        for font in (self.asset_handler.FONT_24, self.asset_handler.FONT_20, self.asset_handler.FONT_16):
+            clock_text = font.render(output_string, True, config.BLACK)
+            if clock_text.get_width() + 30 <= space:
+                break
+        box = clock_text.get_rect(center=(self.screen_width / 2, 30)).inflate(30, 14)
+        pygame.draw.rect(s, config.WHITE, box, border_radius=3)
+        s.blit(clock_text, clock_text.get_rect(center=box.center))
 
     def init_pause_ui(self):
         self.options = config.load_options()
@@ -518,7 +512,7 @@ class UI:
             "SFX", True, config.WHITE
         )
         self.narator_label = self.asset_handler.FONT_36.render(
-            "Narator", True, config.WHITE
+            "Narrator", True, config.WHITE
         )
 
         self.pause_label = self.asset_handler.MENU_TITLE.render(
@@ -526,7 +520,7 @@ class UI:
         )
         self.pause_button_resume = Button(
             self.center_w - 250,
-            self.screen_height - self.screen_height/4,
+            self.screen_height / 3.4 + 430 + 20,  # below the box (issue #56)
             200,
             50,
             [self.sound_control.play_select_sfx, self.apply_options, self.sound_control.reload_options, self.narrator.reload_options, self.resume],
@@ -536,7 +530,7 @@ class UI:
         )
         self.pause_button_exit = Button(
             self.center_w + 50,
-            self.screen_height - self.screen_height/4,
+            self.screen_height / 3.4 + 430 + 20,  # below the box (issue #56)
             200,
             50,
             [self.quit],
@@ -748,7 +742,7 @@ class UI:
             border_radius=3,
         )
         maximum_growable_mass = organ.get_maximum_growable_mass()
-        relative_mass = organ.get_mass() / maximum_growable_mass if maximum_growable_mass is not 0 else 1
+        relative_mass = organ.get_mass() / maximum_growable_mass if maximum_growable_mass != 0 else 1
         width = min(int(exp_width / 1 * relative_mass), exp_width)
         pygame.draw.rect(
             s,
@@ -846,9 +840,10 @@ class UI:
             (topleft[0], topleft[1] + 40, int(width * self.plant.water_pool/self.plant.max_water_pool), 30),
             border_radius=3,
         )  # exp
-        text_water_pool = self.asset_handler.FONT_16.render(
-            "{:.1f}/{:.1f} MMol".format(self.plant.water_pool / 1000, self.plant.max_water_pool / 1000), True, (0, 0, 0)
-        )
+        water = (self.plant.water_pool / 1000, self.plant.max_water_pool / 1000)  # µmol -> mmol
+        text_water_pool = self.asset_handler.FONT_16.render("{:.1f} / {:.1f} mmol".format(*water), True, (0, 0, 0))
+        if text_water_pool.get_width() > width - 6:  # keep the text inside the bar (issue #52)
+            text_water_pool = self.asset_handler.FONT_16.render("{:.0f} / {:.0f} mmol".format(*water), True, (0, 0, 0))
         s.blit(
             text_water_pool,
             dest=(

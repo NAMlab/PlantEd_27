@@ -1,6 +1,7 @@
 """The simulation runs without server, files or score upload (plan step 1.6)."""
 import subprocess
 import sys
+from pathlib import Path
 
 from PlantEd.server.simulation import Simulation, balanced_player, run_game
 
@@ -45,7 +46,7 @@ def test_game_through_server_wrapper_equals_core(tmp_path, monkeypatch):
         b = simulation.step(balanced_player(simulation))
         assert a == b
     game.log.close_model_file()
-    log = [line for line in next(tmp_path.glob("data/finished_games/test*/model_logs.csv")).read_text().splitlines() if line]
+    log = [line for line in (Path(game.path_to_logs) / "model_logs.csv").read_text().splitlines() if line]
     assert len(log) == 1 + 5  # header and one row per update: the wrapper still logs
 
 

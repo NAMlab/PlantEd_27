@@ -1,5 +1,4 @@
 import multiprocessing
-import time
 from multiprocessing import Process
 
 from PlantEd.server import server
@@ -11,9 +10,7 @@ def main():
     multiprocessing.set_start_method('spawn', force=True)
     server_process = Process(target=server.start)
     server_process.start()
-
-    time.sleep(1)
-
+    # No waiting here: the client shows "Connecting..." and retries until the server is up.
     try:
         from PlantEd.client import game
 
