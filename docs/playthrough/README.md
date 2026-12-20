@@ -48,7 +48,7 @@ is misled or cannot do something; **low** = looks wrong.
 | B13 | low | "NOM NOM" labels of several snails pile up on each other. | day33 | #54 |
 | B14 | low | **Fixed in step 3.4.** A slider at 0 % shows "00"; the white slider tracks almost vanish against the daytime sky. | day13 | #55 |
 | B15 | low | **Fixed in step 3.4.** Typos: "CREDTIS" (title), "Narator" (pause and options). The "QUIT GAME" button overlaps the box border. The hover label at the left edge is cut off ("ant"). | ![](pause.jpg) | #56 |
-| B16 | low | The narrator portrait and voice are "Sir David". | day13 | #18 (step 3.5) |
+| B16 | low | **Fixed in step 3.5.** The narrator portrait and voice are "Sir David". | day13 | #18 (step 3.5) |
 | B17 | low | **Fixed in step 3.4.** `ui.py:751` `is not 0` warning at every start. | console | #27 |
 
 ## Game rules seen in play (already known)

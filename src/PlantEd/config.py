@@ -44,8 +44,8 @@ def load_options():
     return options
 
 
-def load_tooltipps():
-    fileDir = Path(__file__).parent / "tooltipps.json"
+def load_narration():
+    fileDir = Path(__file__).parent / "narration.json"
 
     with open(fileDir) as convert_file:
         tooltipps = json.load(convert_file)

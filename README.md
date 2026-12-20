@@ -32,7 +32,8 @@ pip install -r requirements.txt -e .
 planted
 ```
 
-`planted-server` starts only the simulation server (port 8765).
+`planted-server` starts only the simulation server (port 8765). `planted` starts its own server
+on a free port, so two copies of the game on one computer do not disturb each other.
 
 ## Your files
 
@@ -45,6 +46,14 @@ and a cache of the plant model in one folder:
 
 Set `PLANTED_DATA_DIR` to use another folder. Nothing leaves your computer unless you press
 "Upload score" at the end of a game.
+
+## Narrator
+
+The narrator's texts are in `src/PlantEd/narration.json`; it shows them as text. A voice can
+be added later, line by line, without code changes: see
+`src/PlantEd/data/assets/narration/README.md`.
+
+## Dependencies
 
 Exact package versions are fixed in `uv.lock`. After changing dependencies in `pyproject.toml`, run `uv lock` and
 `uv export --no-hashes --no-dev --no-emit-project -o requirements.txt`.

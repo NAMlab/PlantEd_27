@@ -29,6 +29,8 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
   every pull request and push to main (about 4 min).
   A known bug gets a `xfail(strict=True)` test naming it, so fixing it makes the test pass.
 - `src/PlantEd/game.spec`: PyInstaller build for Windows.
+- Narrator: texts in `narration.json`, shown as text; optional voice files in
+  `data/assets/narration/<language>/<tag>.ogg` (README there, `tools/narration_status.py`).
 
 ## Run
 - One command (installs Python 3.11 and the locked packages on first use): `uv run planted`
@@ -56,7 +58,8 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
   The game uploads only when the player presses "Upload score" on the end screen
   (request `upload_score`, issue #17). `tests/conftest.py` makes every HTTP call in a
   test fail; `tools/playthrough.py` replaces the upload with a stub.
-- Do not add material imitating real people (the old "Sir David" narrator is being removed).
+- Do not add material imitating real people (no voice cloning; the old "Sir David" narrator
+  was removed in step 3.5).
 - User-facing text will be translated into English, German and Polish: keep strings
   out of logic code where possible.
 
@@ -68,6 +71,9 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
   never from the global `random` or `np.random`, so games are reproducible and do not
   influence each other (`tests/unit/test_game_isolation.py`). The weather has its own
   seed per level.
+- Ports: `planted` gives each game its own free port (`client/start.py`, or `PLANTED_PORT`);
+  `planted-server` and `tools/playthrough.py` use 8765. Tests that start a server must use a
+  free port, or they take over a game or play-through running on the same computer.
 - Client and server (issue #16): every request gets an answer, errors as `{"error": ...}`
   (`server/server.py`). The client (`client/connection.py`) resends a request that got no
   answer, but stops the game after an error answer: a failed step may be half-applied.

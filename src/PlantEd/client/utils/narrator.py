@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pygame
 from pygame import Surface
 from pygame.event import Event
@@ -6,24 +8,56 @@ from pygame.mixer import Channel, Sound
 from PlantEd import config
 from PlantEd.client.gameobjects.plant import Plant
 from PlantEd.client.weather import Environment
-from PlantEd.data.assets import AssetHandler
+from PlantEd.data.assets import AssetHandler, data_dir
 
 END_LINE = pygame.USEREVENT + 2
+
+# The narrator shows short texts from narration.json. Voice is optional: a recording for a
+# line is played if a file data/assets/narration/<language>/<tag>.<ext> exists, otherwise
+# the text alone is shown. See data/assets/narration/README.md.
+VOICE_DIR = data_dir / "assets" / "narration"
+VOICE_EXTENSIONS = (".ogg", ".wav", ".mp3")
+NARRATOR_PORTRAIT = "professor.PNG"
+
+# Lines shown on a day of the season (tag, day) and lines shown when something happens.
+TIMED_LINES = [("0", 0), ("4", 5), ("5", 6), ("20", 10), ("30", 15)]
+EVENT_LINES = {"seed", "branch", "leaf", "root", "water", "nutrient", "warning", "bloom"}
+
+# Text without voice stays on screen for this long: a slow reading pace, so pupils can follow.
+WORDS_PER_SECOND = 2.5
+MIN_READING_TIME = 6.0
+
+
+def voice_file(tag: str, language: str = "en", voice_dir: Path = None) -> Path | None:
+    """The recording for a narration line, or None if there is none (text only)."""
+    folder = (voice_dir or VOICE_DIR) / language
+    for extension in VOICE_EXTENSIONS:
+        path = folder / f"{tag}{extension}"
+        if path.is_file():
+            return path
+    return None
+
+
+def reading_time(lines: list[str]) -> float:
+    words = sum(len(line.split()) for line in lines)
+    return max(MIN_READING_TIME, words / WORDS_PER_SECOND)
 
 
 class Voicebox:
     def __init__(
             self,
             pos: tuple[int, int],
-            voiceline: Sound,
+            voiceline: Sound | None,
             written_lines: Surface,
             queue_voicebox: callable,
             condition: callable = None,
             condition_time: callable = None,
-            condition_parameter_time: int = None
+            condition_parameter_time: int = None,
+            reading_time: float = MIN_READING_TIME,
             ):
         self.pos = pos
         self.voiceline = voiceline
+        self.reading_time = reading_time
         self.written_lines = written_lines
         self.queue_voicebox = queue_voicebox
         self.condition_time = condition_time
@@ -65,9 +99,13 @@ class Voicebox:
                     play = False
         return play
 
+    def show_time(self) -> float:
+        """How long the line stays open: the reading time, or longer if the recording is."""
+        if self.voiceline is None:
+            return self.reading_time
+        return max(self.reading_time, self.voiceline.get_length())
+
     def handle_event(self, e: pygame.event):
-        if e.type == END_LINE:
-            self.hide = True
         if e.type == pygame.MOUSEMOTION:
             if pygame.Rect(
                     self.x, self.pos[1] - self.written_lines.get_height(),
@@ -130,7 +168,10 @@ class Narrator:
         self.channel.set_endevent(END_LINE)
         options = config.load_options()
         self.volume: float = options["narator_volume"]
+        self.language: str = options.get("language", "en")
         self.channel.set_volume(self.volume)
+        self.time_left: float = 0  # seconds the active line stays open
+        self.paused: bool = False
 
         self.voiceboxes: list[Voicebox] = self.make_voiceboxes()
         self.active_voicebox: Voicebox = None
@@ -138,141 +179,38 @@ class Narrator:
         self.low_growth_counter = 0
 
     def make_voiceboxes(self) -> list[Voicebox]:
-
+        """One box per line in narration.json that has a trigger (TIMED_LINES or EVENT_LINES)."""
+        conditions = {
+            "seed": self.check_seed_bought,
+            "branch": self.check_branch_bought,
+            "leaf": self.check_leaf_bought,
+            "root": self.check_root_bought,
+            "water": self.check_water_pool_empty,
+            "nutrient": self.check_nitrate_intake_zero,
+            "warning": self.check_no_growth,
+            "bloom": self.check_bloom,
+        }
+        lines_by_tag = {str(entry["tag"]): entry["lines"] for entry in config.load_narration()}
         voiceboxes: list[Voicebox] = []
-
-        # make timed boxes
-        index_lines_to_play = [0, 4, 5, 20, 30]
-
-        talking_times = [0, 5, 6, 10, 15, 20, 30]
-
-        all_written_lines = config.load_tooltipps()
-
-        for i in range(len(index_lines_to_play)):
-            surface_written_lines = None
-            for lines in all_written_lines:
-
-                tag = int(lines["tag"]) if lines["tag"].isdigit() else lines["tag"]
-                if tag == index_lines_to_play[i]:
-                    written_lines = lines["lines"]
-                    surface_written_lines = self.build_written_lines(written_lines)
-
-            voiceboxes.append(
-                Voicebox(
-                    pos=self.pos,
-                    voiceline=self.asset_handler.sfx(f"attenborough/{index_lines_to_play[i]}.mp3"),
-                    written_lines=surface_written_lines,
-                    queue_voicebox=self.queue_voicebox,
-                    condition_time=self.check_date,
-                    condition_parameter_time=talking_times[i]
-                    )
-                )
-
-        # make seed box
-        surface_written_lines = None
-        for lines in all_written_lines:
-            if lines["tag"] == "seed":
-                written_lines_seed = lines["lines"]
-                surface_written_lines_seed = self.build_written_lines(written_lines_seed)
-                voiceboxes.append(
-                    Voicebox(
-                        pos=self.pos,
-                        voiceline=self.asset_handler.sfx("attenborough/seed.mp3"),
-                        written_lines=surface_written_lines_seed,
-                        queue_voicebox=self.queue_voicebox,
-                        condition=self.check_seed_bought,
-                        )
-                    )
-            if lines["tag"] == "branch":
-                written_lines_branch = lines["lines"]
-                surface_written_lines_branch = self.build_written_lines(written_lines_branch)
-                voiceboxes.append(
-                    Voicebox(
-                        pos=self.pos,
-                        voiceline=self.asset_handler.sfx("attenborough/branch.mp3"),
-                        written_lines=surface_written_lines_branch,
-                        queue_voicebox=self.queue_voicebox,
-                        condition=self.check_branch_bought,
-                        )
-                    )
-            if lines["tag"] == "leaf":
-                written_lines_leaf = lines["lines"]
-                surface_written_lines_leaf = self.build_written_lines(written_lines_leaf)
-                voiceboxes.append(
-                    Voicebox(
-                        pos=self.pos,
-                        voiceline=self.asset_handler.sfx("attenborough/leaf.mp3"),
-                        written_lines=surface_written_lines_leaf,
-                        queue_voicebox=self.queue_voicebox,
-                        condition=self.check_leaf_bought,
-                        )
-                    )
-            if lines["tag"] == "root":
-                written_lines_root = lines["lines"]
-                surface_written_lines_root = self.build_written_lines(written_lines_root)
-                voiceboxes.append(
-                    Voicebox(
-                        pos=self.pos,
-                        voiceline=self.asset_handler.sfx("attenborough/root.mp3"),
-                        written_lines=surface_written_lines_root,
-                        queue_voicebox=self.queue_voicebox,
-                        condition=self.check_root_bought,
-                        )
-                    )
-
-            if lines["tag"] == "water":
-                written_lines_root = lines["lines"]
-                surface_written_lines_root = self.build_written_lines(written_lines_root)
-                voiceboxes.append(
-                    Voicebox(
-                        pos=self.pos,
-                        voiceline=self.asset_handler.sfx("attenborough/water.mp3"),
-                        written_lines=surface_written_lines_root,
-                        queue_voicebox=self.queue_voicebox,
-                        condition=self.check_water_pool_empty,
-                        )
-                    )
-
-            if lines["tag"] == "nutrient":
-                written_lines_root = lines["lines"]
-                surface_written_lines_root = self.build_written_lines(written_lines_root)
-                voiceboxes.append(
-                    Voicebox(
-                        pos=self.pos,
-                        voiceline=self.asset_handler.sfx("attenborough/nutrient.mp3"),
-                        written_lines=surface_written_lines_root,
-                        queue_voicebox=self.queue_voicebox,
-                        condition=self.check_nitrate_intake_zero,
-                        )
-                    )
-
-            if lines["tag"] == "warning":
-                written_lines_root = lines["lines"]
-                surface_written_lines_root = self.build_written_lines(written_lines_root)
-                voiceboxes.append(
-                    Voicebox(
-                        pos=self.pos,
-                        voiceline=self.asset_handler.sfx("attenborough/warning.mp3"),
-                        written_lines=surface_written_lines_root,
-                        queue_voicebox=self.queue_voicebox,
-                        condition=self.check_no_growth,
-                        )
-                    )
-
-            if lines["tag"] == "bloom":
-                written_lines_root = lines["lines"]
-                surface_written_lines_root = self.build_written_lines(written_lines_root)
-                voiceboxes.append(
-                    Voicebox(
-                        pos=self.pos,
-                        voiceline=self.asset_handler.sfx("attenborough/bloom.mp3"),
-                        written_lines=surface_written_lines_root,
-                        queue_voicebox=self.queue_voicebox,
-                        condition=self.check_bloom,
-                        )
-                    )
-
+        for tag, day in TIMED_LINES:
+            voiceboxes.append(self.make_voicebox(tag, lines_by_tag[tag],
+                                                 condition_time=self.check_date,
+                                                 condition_parameter_time=day))
+        for tag, lines in lines_by_tag.items():
+            if tag in EVENT_LINES:
+                voiceboxes.append(self.make_voicebox(tag, lines, condition=conditions[tag]))
         return voiceboxes
+
+    def make_voicebox(self, tag: str, lines: list[str], **conditions) -> Voicebox:
+        path = voice_file(tag, self.language)
+        return Voicebox(
+            pos=self.pos,
+            voiceline=self.asset_handler.sfx(str(path)) if path is not None else None,
+            written_lines=self.build_written_lines(lines),
+            queue_voicebox=self.queue_voicebox,
+            reading_time=reading_time(lines),
+            **conditions,
+        )
 
     def check_seed_bought(self) -> bool:
         if len(self.plant.organs[3].flowers) > 0:
@@ -346,9 +284,11 @@ class Narrator:
         self.channel.set_volume(self.volume)
 
     def pause(self):
+        self.paused = True
         self.channel.pause()
 
     def unpause(self):
+        self.paused = False
         self.channel.unpause()
 
     def reload_options(self):
@@ -358,10 +298,15 @@ class Narrator:
             self.channel.set_volume(self.volume)
 
     def update(self, dt: float):
-        if len(self.queue) > 0:
-            if not self.channel.get_busy():
-                self.active_voicebox = self.queue.pop(0)
-                self.active_voicebox.hide = False
+        if not self.paused and self.time_left > 0:
+            self.time_left -= dt
+            if self.time_left <= 0 and self.active_voicebox is not None:
+                self.active_voicebox.hide = True
+        if self.queue and self.time_left <= 0 and not self.paused:
+            self.active_voicebox = self.queue.pop(0)
+            self.active_voicebox.hide = False
+            self.time_left = self.active_voicebox.show_time()
+            if self.active_voicebox.voiceline is not None:
                 self.channel.play(self.active_voicebox.voiceline)
         for voicebox in self.voiceboxes:
             voicebox.update(dt)
@@ -389,7 +334,7 @@ class Narrator:
         box_surface: Surface = Surface((rect_width, rect_height), pygame.SRCALPHA)
         box_surface.fill((0, 0, 0, 150))
 
-        box_surface.blit(self.asset_handler.img("professor.PNG", self.img_size), (10, 10))
+        box_surface.blit(self.asset_handler.img(NARRATOR_PORTRAIT, self.img_size), (10, 10))
         font_height = self.font.get_height()
         for i, line in enumerate(lines):
             box_surface.blit(self.font.render(line, True, config.WHITE), (self.img_size[0] + self.img_size[0]/5, self.margin + i * font_height))

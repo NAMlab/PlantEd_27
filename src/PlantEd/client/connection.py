@@ -7,10 +7,12 @@ request() either returns the server's answer or raises one of two errors:
 """
 import asyncio
 import json
+import socket
 
 import websockets
 
-URL = "ws://localhost:8765"
+DEFAULT_PORT = 8765
+URL = f"ws://localhost:{DEFAULT_PORT}"
 CONNECT_TIMEOUT_S = 5
 ANSWER_TIMEOUT_S = 60  # a long step at the fastest speed takes a few seconds
 
@@ -23,7 +25,21 @@ class SimulationFailed(Exception):
     pass
 
 
-async def request(payload: dict, url: str = URL, answer_timeout: float = ANSWER_TIMEOUT_S) -> dict:
+def free_port() -> int:
+    """A port no other program uses now: each game gets its own simulation server, so a
+    second copy of the game on the same computer does not take over the first one's game."""
+    with socket.socket() as probe:
+        probe.bind(("localhost", 0))
+        return probe.getsockname()[1]
+
+
+def use_port(port: int):
+    global URL
+    URL = f"ws://localhost:{port}"
+
+
+async def request(payload: dict, url: str = None, answer_timeout: float = ANSWER_TIMEOUT_S) -> dict:
+    url = url or URL
     try:
         async with websockets.connect(url, open_timeout=CONNECT_TIMEOUT_S) as websocket:
             await websocket.send(json.dumps(payload))
