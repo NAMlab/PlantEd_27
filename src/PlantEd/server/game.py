@@ -1,11 +1,10 @@
 """A game played through the websocket server: the simulation plus a log file and the
 score upload. The simulation itself is in `simulation.py` and needs neither."""
 import logging
-import os
-import time
 
 from PlantEd.client.analysis import scoring
 from PlantEd.client.analysis.logger import Log
+from PlantEd import paths
 from PlantEd.constants import SIMULATION_STEP_SECONDS, START_GREEN_THUMBS
 from PlantEd.server.simulation import Simulation, scenarios  # noqa: F401 (scenarios: old import path)
 
@@ -18,9 +17,8 @@ class Game:
                  resolution=SIMULATION_STEP_SECONDS, green_thumbs=START_GREEN_THUMBS, seed=None):
         self.simulation = Simulation(level_name=level_name, seed=seed, start_time=start_time,
                                      resolution=resolution, green_thumbs=green_thumbs)
-        since_epoch = time.time()
-        self.path_to_logs = "./data/finished_games/{}{}".format(player_name, since_epoch)
-        os.makedirs(self.path_to_logs)
+        # One folder per game in the user's data folder, shared with the client (step 3.4).
+        self.path_to_logs = str(paths.new_game_dir(player_name))
         self.log = Log(self.path_to_logs)  # can be turned off
         self.player_name = player_name
         self.icon_name = icon_name

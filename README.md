@@ -34,5 +34,17 @@ planted
 
 `planted-server` starts only the simulation server (port 8765).
 
+## Your files
+
+PlantEd keeps your settings (`options.json`), a folder for each finished game (`finished_games/`)
+and a cache of the plant model in one folder:
+
+- Windows: `%LOCALAPPDATA%\PlantEd`
+- macOS: `~/Library/Application Support/PlantEd`
+- Linux: `~/.local/share/PlantEd`
+
+Set `PLANTED_DATA_DIR` to use another folder. Nothing leaves your computer unless you press
+"Upload score" at the end of a game.
+
 Exact package versions are fixed in `uv.lock`. After changing dependencies in `pyproject.toml`, run `uv lock` and
 `uv export --no-hashes --no-dev --no-emit-project -o requirements.txt`.

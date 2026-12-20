@@ -1,6 +1,5 @@
 import requests
 import json
-import pandas as pd
 
 
 UPLOAD_URL = "https://planted.ipk-gatersleben.de/highscores/post.php"
@@ -42,6 +41,7 @@ def get_scores():
 
 
 def get_csv(id):
+    import pandas as pd  # only for the Scores screen
     csv = f"https://planted.ipk-gatersleben.de/highscores/logs/{id}.csv"
     if csv is not None:
         return pd.read_csv(csv)

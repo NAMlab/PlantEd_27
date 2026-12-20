@@ -33,8 +33,8 @@ is misled or cannot do something; **low** = looks wrong.
 |---|---|---|---|---|
 | B4 | high | **Fixed in step 3.3.** The score is uploaded automatically at the end; the "Upload Simulation" button only returns to the menu. | Stub caught `{"name": "Dandy Grinner", "score": 3.744}` before the end screen. | #17 |
 | B5 | medium | The end screen shows 3.73 g (sum of the client's flower masses), the uploaded score is 3.744 g (server seed mass). | ![](end.jpg) | #48 |
-| B6 | medium | The title card shows "Score: 29.00000" and the player "Dandy Grinner" from the tracked `options.json`, on every fresh install. | ![](title.jpg) | #26 |
-| B7 | medium | Client game logs go to `../client/data/finished_games/` relative to the working folder, i.e. outside it; the server writes to `./data/finished_games/`. Where logs land depends on where the game was started. | Logs found in the parent of the run folder. | step 3.4 |
+| B6 | medium | **Fixed in step 3.4.** The title card shows "Score: 29.00000" and the player "Dandy Grinner" from the tracked `options.json`, on every fresh install. | ![](title.jpg) | #26 |
+| B7 | medium | **Fixed in step 3.4.** Client game logs go to `../client/data/finished_games/` relative to the working folder, i.e. outside it; the server writes to `./data/finished_games/`. Where logs land depends on where the game was started. | Logs found in the parent of the run folder. | step 3.4 |
 | B8 | low | Offline, the Scores screen is just empty: no "no connection" message. Escape does not leave it (it does in Credits and Options). | ![](scores_offline.jpg) | #49 |
 
 ## Screen and text
@@ -43,13 +43,13 @@ is misled or cannot do something; **low** = looks wrong.
 |---|---|---|---|---|
 | B9 | medium | The sun and the bees are drawn over the sliders and panels. | ![](day13.jpg) | #50 |
 | B10 | medium | The watering can stays on screen for the rest of the game after one use. | Bought on day 17, still there on day 33. ![](day33.jpg) | #51 |
-| B11 | low | Time and temperature run together ("12:1214 °C"); the water bar text overflows its box ("83.0/95.9 MMol"); "MMol" should be "mmol". | day13, day33 | #52 |
-| B12 | low | Plant mass shown as "430.54 x10⁻² gDW" instead of "4.31 g". | day33 | #53 |
+| B11 | low | **Fixed in step 3.4.** Time and temperature run together ("12:1214 °C"); the water bar text overflows its box ("83.0/95.9 MMol"); "MMol" should be "mmol". | day13, day33 | #52 |
+| B12 | low | **Fixed in step 3.4.** Plant mass shown as "430.54 x10⁻² gDW" instead of "4.31 g". | day33 | #53 |
 | B13 | low | "NOM NOM" labels of several snails pile up on each other. | day33 | #54 |
-| B14 | low | A slider at 0 % shows "00"; the white slider tracks almost vanish against the daytime sky. | day13 | #55 |
-| B15 | low | Typos: "CREDTIS" (title), "Narator" (pause and options). The "QUIT GAME" button overlaps the box border. The hover label at the left edge is cut off ("ant"). | ![](pause.jpg) | #56 |
+| B14 | low | **Fixed in step 3.4.** A slider at 0 % shows "00"; the white slider tracks almost vanish against the daytime sky. | day13 | #55 |
+| B15 | low | **Fixed in step 3.4.** Typos: "CREDTIS" (title), "Narator" (pause and options). The "QUIT GAME" button overlaps the box border. The hover label at the left edge is cut off ("ant"). | ![](pause.jpg) | #56 |
 | B16 | low | The narrator portrait and voice are "Sir David". | day13 | #18 (step 3.5) |
-| B17 | low | `ui.py:751` `is not 0` warning at every start. | console | #27 |
+| B17 | low | **Fixed in step 3.4.** `ui.py:751` `is not 0` warning at every start. | console | #27 |
 
 ## Game rules seen in play (already known)
 

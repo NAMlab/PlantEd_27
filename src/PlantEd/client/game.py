@@ -7,13 +7,12 @@ from datetime import datetime
 from typing import List
 
 import numpy as np
-import pandas
 import pygame
 import websockets
 from pygame.locals import *
 
-from PlantEd import config
-from PlantEd.client.analysis import scoring, plot
+from PlantEd import config, paths
+from PlantEd.client.analysis import scoring
 from PlantEd.client.camera import Camera
 from PlantEd.client import connection
 from PlantEd.client.connection import SimulationFailed, SimulationUnavailable
@@ -80,7 +79,7 @@ class OptionsScene:
             "SFX", True, config.WHITE
         )
         self.narator_label = self.asset_handler.FONT_36.render(
-            "Narator", True, config.WHITE
+            "Narrator", True, config.WHITE
         )
 
         self.label_surface = pygame.Surface(
@@ -240,10 +239,9 @@ class DefaultGameScene(object):
         name = self.options.get("name") if self.options.get("name") is not None else "Player"
         self.fps = 0
         # self.server_game = Server_Game()
-        since_epoch = time.time()
         self.asset_handler = AssetHandler.instance()
-        self.path_to_logs = "../client/data/finished_games/{}{}".format(name, since_epoch)
-        os.makedirs(self.path_to_logs)
+        self.player_name = name
+        self.path_to_logs = None  # the server's folder for this game, from load_level
         # self.log = Log(self.path_to_logs)  # can be turned off
         pygame.mixer.set_reserved(2)
         self.sound_control = SoundControl()
@@ -452,6 +450,8 @@ class DefaultGameScene(object):
         options["score"] = seed_mass if seed_mass > score else score
         config.write_options(options)
         task = asyncio.create_task(self.end_level(options["name"], options["icon_name"]))
+        if self.path_to_logs is None:  # the level never loaded: keep the plant anyway
+            self.path_to_logs = str(paths.new_game_dir(self.player_name))
         self.plant.save_image(self.path_to_logs)
         plant_dict = self.plant.to_dict()
         config.write_dict(plant_dict, self.path_to_logs + "/plant")
@@ -543,7 +543,10 @@ class DefaultGameScene(object):
         except SimulationUnavailable as error:
             self.failed_attempts += 1
             print(f"no answer from the simulation (attempt {self.failed_attempts}): {error}")
-            self.connection_text = TEXTS["connection_lost"].format(attempt=self.failed_attempts)
+            if self.level_loaded:
+                self.connection_text = TEXTS["connection_lost"].format(attempt=self.failed_attempts)
+            else:  # the server is still starting
+                self.connection_text = TEXTS["connecting"]
             self.gametime.pause("connection")
             self.retry_at = time.monotonic() + min(2 * self.failed_attempts, 10)
             return
@@ -563,6 +566,7 @@ class DefaultGameScene(object):
         self.gametime.unpause("connection")
         if message["type"] == "load_level":
             self.level_loaded = True
+            self.path_to_logs = dic.get("path_to_logs")
             return
         if dic:
             self.apply_state(dic)
@@ -729,7 +733,7 @@ class TitleScene(object):
             50,
             [self.go_to_credtis],
             self.asset_handler.FONT_36,
-            "CREDTIS",
+            "CREDITS",
             config.LIGHT_GRAY,
             config.WHITE,
             border_w=2,
@@ -1151,6 +1155,7 @@ class CustomScene(object):
     def get_small_plot(self, csv, id, path) -> pygame.Surface:
         graph = self.plot_dict.get(id)
         if graph is None:
+            from PlantEd.client.analysis import plot  # matplotlib: only for the Scores screen
             graph = plot.generate_small_plot(csv, id, path)
         return graph
 

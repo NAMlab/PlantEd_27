@@ -18,6 +18,9 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
   flowers_only, nature_like) and the rule checker (`rules.CheckedGame`). All bots on all
   levels: `uv run python tools/bot_runs.py` (about 10 min, `tests/reference/bots/`).
 - `src/PlantEd/data/`: SBML model, weather data, images, sounds.
+- `src/PlantEd/paths.py`: the user's data folder (settings, game logs, model cache);
+  nothing is written into the package. `PLANTED_DATA_DIR` overrides it (tests do this
+  in `tests/conftest.py`). The packaged `options.json` holds defaults only.
 - `src/PlantEd/tests/`: `unit/` (plant, soil, weather, metabolic model, core, constants),
   `rules/` (rules checked at every step of whole games: no negative pools, mass, water and
   nitrate balance, no growth without resources, reproducible) and `integration/` (real
