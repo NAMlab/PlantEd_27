@@ -309,3 +309,29 @@ def server_crash(d):
 
 SCRIPTS["fault"] = fault
 SCRIPTS["server_crash"] = server_crash
+
+
+def uploads_recorded(d):
+    path = d.out / "blocked_calls.jsonl"
+    return len(path.read_text().splitlines()) if path.exists() else 0
+
+
+def upload_consent(d):
+    """Quit a short game, then check the end screen uploads only on request (issue #17)."""
+    yield from start_fastest(d)
+    yield after_frames(200), lambda m: None
+    yield from quit_from_pause_menu(d)
+    yield after_frames(60), lambda m: (d.shot(m.screen, "end_screen"),
+                                       d.note(f"uploads before asking: {uploads_recorded(d)}"))
+    upload = (SCREEN[0] // 2 - 170, SCREEN[1] - SCREEN[1] // 10 + 35)
+    menu = (SCREEN[0] // 2 + 170, SCREEN[1] - SCREEN[1] // 10 + 35)
+    yield after_frames(1), lambda m: d.click(upload)
+    yield after_frames(90), lambda m: (d.shot(m.screen, "after_upload"),
+                                       d.note(f"after one click: {uploads_recorded(d)}, state {m.scene.upload_state}"))
+    yield after_frames(1), lambda m: d.click(upload)
+    yield after_frames(90), lambda m: d.note(f"after two clicks: {uploads_recorded(d)}, state {m.scene.upload_state}")
+    yield after_frames(1), lambda m: d.click(menu)
+    yield after_frames(30), lambda m: d.note(f"menu button: {type(m.scene).__name__}")
+
+
+SCRIPTS["upload_consent"] = upload_consent

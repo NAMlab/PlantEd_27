@@ -33,11 +33,15 @@ class Game:
         return getattr(simulation, name)
 
     def force_end_game(self, message) -> dict:
+        """End the game and close its log. Uploads nothing: see upload_score (issue #17)."""
         self.log.close_model_file()
-        #df = pandas.read_csv(self.path_to_logs + "/model_logs.csv")
-        #plot.generate_big_plot(df, self.path_to_logs)
-        scoring.upload_score(self.player_name, self.simulation.plant.seed_mass, self.path_to_logs, self.icon_name)
-        return {"path_to_logs": self.path_to_logs}
+        return {"path_to_logs": self.path_to_logs, "score": self.simulation.plant.seed_mass}
+
+    def upload_score(self) -> bool:
+        """Send name, icon, score and log to the high-score server. Only when the player
+        asked for it on the end screen; never from tests or bots."""
+        return scoring.upload_score(self.player_name, self.simulation.plant.seed_mass,
+                                    self.path_to_logs, self.icon_name)
 
     # dt in seconds
     def update(self, message) -> dict:
