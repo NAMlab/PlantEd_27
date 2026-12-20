@@ -28,7 +28,9 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
   GitHub Actions (`.github/workflows/tests.yml`) runs each folder on Linux and Windows for
   every pull request and push to main (about 4 min).
   A known bug gets a `xfail(strict=True)` test naming it, so fixing it makes the test pass.
-- `src/PlantEd/game.spec`: PyInstaller build for Windows.
+- Windows build: `uv run --group build python tools/build_windows.py` (PyInstaller,
+  `packaging/PlantEd.spec`; it then starts the built exe and plays a few steps). Installer:
+  `packaging/installer.iss` (Inno Setup), built by the "Windows build" workflow.
 - Narrator: texts in `narration.json`, shown as text; optional voice files in
   `data/assets/narration/<language>/<tag>.ogg` (README there, `tools/narration_status.py`).
 

@@ -39,6 +39,8 @@ planted-server = "PlantEd.server.server:start"
 
 [dependency-groups]
 dev = ["pytest"]
+# Windows build (step 3.6): uv run --group build python tools/build_windows.py
+build = ["pyinstaller"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
