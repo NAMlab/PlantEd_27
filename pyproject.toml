@@ -51,6 +51,6 @@ namespaces = true
 [tool.setuptools.package-data]
 PlantEd = [
   "**/*.png", "**/*.PNG", "**/*.jpg", "**/*.JPG", "**/*.jpeg",
-  "**/*.mp3", "**/*.wav",
+  "**/*.mp3", "**/*.wav", "**/*.ogg",
   "**/*.json", "**/*.csv", "**/*.sbml",
 ]

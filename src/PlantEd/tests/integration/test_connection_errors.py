@@ -131,3 +131,23 @@ def test_normal_answer_is_returned():
         await websocket.recv()
         await websocket.send(json.dumps({"running": True}))
     assert run_with_server(echo, SIMULATE) == {"running": True}
+
+
+def test_two_games_on_one_computer_talk_to_their_own_server(monkeypatch):
+    """Each started game uses a free port (client/start.py), so a second copy does not
+    load its level into the first copy's server (found in step 3.5)."""
+    async def answer_with(name):
+        async def handler(websocket):
+            await websocket.recv()
+            await websocket.send(json.dumps({"server": name}))
+        return handler
+
+    async def main():
+        first, second = connection.free_port(), connection.free_port()
+        assert first != second
+        async with websockets.serve(await answer_with("first"), "localhost", first), \
+                websockets.serve(await answer_with("second"), "localhost", second):
+            monkeypatch.setattr(connection, "URL", connection.URL)   # restored after the test
+            connection.use_port(second)
+            return await connection.request(SIMULATE)
+    assert asyncio.run(main()) == {"server": "second"}

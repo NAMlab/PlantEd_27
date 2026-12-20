@@ -107,14 +107,18 @@ class TestAsyncServerResponse(unittest.IsolatedAsyncioTestCase):
         self._cwd = os.getcwd()
         self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         os.chdir(self._tmp.name)
-        self.server_process = Process(target=server.start)
+        # A free port of its own, so a game running on this computer (port 8765) is not touched.
+        with socket.socket() as probe:
+            probe.bind(("localhost", 0))
+            self.port = probe.getsockname()[1]
+        self.server_process = Process(target=server.start, args=(self.port,))
         self.server_process.start()
         # The server needs a few seconds to start (it reads the SBML model on import):
         # wait until it accepts connections instead of a fixed 1 s.
         deadline = time.time() + 60
         while True:
             try:
-                socket.create_connection(("localhost", 8765), timeout=1).close()
+                socket.create_connection(("localhost", self.port), timeout=1).close()
                 break
             except OSError:
                 if time.time() > deadline or not self.server_process.is_alive():
@@ -129,7 +133,7 @@ class TestAsyncServerResponse(unittest.IsolatedAsyncioTestCase):
         self._tmp.cleanup()
 
     async def test_load_server_response_structure(self):
-        async with websockets.connect('ws://localhost:8765') as websocket:
+        async with websockets.connect(f'ws://localhost:{self.port}') as websocket:
             # Send a request to the server
             request = {
                 "type": "load_level",
