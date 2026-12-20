@@ -27,8 +27,8 @@ START_GREEN_THUMBS = 25
 # Soil grid: columns x depth rows, shared by water, nitrate and roots.
 ROOT_GRID_SIZE = (20, 6)
 
+# Real seconds the client waits for the simulation before its clock stops (issue #16).
 MAX_TIME_RESPONSE = 2
-BUFFER_TIMER = 2
 
 ###############################################################################
 # Starch

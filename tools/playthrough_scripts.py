@@ -261,3 +261,51 @@ def watch_hours(d):
 
 
 SCRIPTS["watch_hours"] = watch_hours
+
+
+def banner(m):
+    return getattr(m.scene, "connection_text", None)
+
+
+def start_fastest(d):
+    centre = (SCREEN[0] // 2, SCREEN[1] // 2)
+    yield after_frames(20), lambda m: d.move(centre)
+    yield after_frames(5), lambda m: d.click(centre)
+    yield in_scene("DefaultGameScene"), lambda m: None
+    yield after_frames(5), lambda m: d.click(SPEED["fastest"])
+
+
+def quit_from_pause_menu(d):
+    yield after_frames(2), lambda m: d.key(pygame.K_ESCAPE)
+    yield after_frames(10), lambda m: d.click((950, 700))  # QUIT GAME
+    yield after_frames(120), lambda m: (d.shot(m.screen, "after_quit"), d.note(f"scene after quit: {type(m.scene).__name__}"))
+
+
+def fault(d):
+    """Run with --fail-at-step or --drop-steps: record the clock, the banner and the plant."""
+    yield from start_fastest(d)
+    shown = {"shot": False}
+    for i in range(25):
+        def look(m, i=i):
+            d.note(f"{i * 2:2d} s: hour {game_hours(m):.2f}, speed {m.scene.gametime.GAMESPEED}, "
+                   f"banner {banner(m)!r}, leaf+root g {state(m)['masses_g'][0] + state(m)['masses_g'][2]:.4f}")
+            if banner(m) and not shown["shot"]:
+                d.shot(m.screen, "banner")
+                shown["shot"] = True
+        yield after_frames(60), look
+    yield after_frames(1), shot(d, "end_of_watch")
+    yield from quit_from_pause_menu(d)
+
+
+def server_crash(d):
+    """The server process dies mid-game: the client keeps retrying and the player can quit."""
+    yield from start_fastest(d)
+    yield after_frames(150), lambda m: (d.note(f"killing server at hour {game_hours(m):.2f}"), d.server.kill())
+    for i in range(8):
+        yield after_frames(60), lambda m, i=i: d.note(f"hour {game_hours(m):.2f}, banner {banner(m)!r}")
+    yield after_frames(1), shot(d, "server_gone")
+    yield from quit_from_pause_menu(d)
+
+
+SCRIPTS["fault"] = fault
+SCRIPTS["server_crash"] = server_crash

@@ -23,8 +23,8 @@ is misled or cannot do something; **low** = looks wrong.
 
 | # | Severity | Bug | Evidence | Issue |
 |---|---|---|---|---|
-| B1 | high | One failed server step freezes the game for good: the clock keeps running, the plant never changes again, no message. The server drops the connection without an answer; the client's request task fails unseen and its "request running" flag stays set. | `--fail-at-step 8`: masses unchanged for 40 s, server log `connection handler failed`. ![](after_server_failure.jpg) | confirms #16 |
-| B2 | medium | The speed the player picks is undone: the first server answer takes >2 s, the client pauses the clock, and when it resumes it restores the speed from before the pause. A click on "fastest" in the first seconds is lost. | Speed 4800 → 360 within 2 s, every run. | with #16 (same pause code) |
+| B1 | high | **Fixed in step 3.2.** One failed server step freezes the game for good: the clock keeps running, the plant never changes again, no message. The server drops the connection without an answer; the client's request task fails unseen and its "request running" flag stays set. | `--fail-at-step 8`: masses unchanged for 40 s, server log `connection handler failed`. ![](after_server_failure.jpg) | confirms #16 |
+| B2 | medium | **Fixed in step 3.2.** The speed the player picks is undone: the first server answer takes >2 s, the client pauses the clock, and when it resumes it restores the speed from before the pause. A click on "fastest" in the first seconds is lost. | Speed 4800 → 360 within 2 s, every run. | with #16 (same pause code) |
 | B3 | low | The client opens a new websocket connection for every request (about 4 per second) and prints every request and answer: 4.6 MB of console output per game. | `client_output.txt` | #47 |
 
 ## Score and data

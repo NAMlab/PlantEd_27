@@ -62,5 +62,11 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
   never from the global `random` or `np.random`, so games are reproducible and do not
   influence each other (`tests/unit/test_game_isolation.py`). The weather has its own
   seed per level.
+- Client and server (issue #16): every request gets an answer, errors as `{"error": ...}`
+  (`server/server.py`). The client (`client/connection.py`) resends a request that got no
+  answer, but stops the game after an error answer: a failed step may be half-applied.
+  The clock (`client/utils/gametime.py`) pauses per reason ("player", "server",
+  "connection"); change the speed with `choose_speed`, never `set_speed`.
+  Fault runs: `tools/playthrough.py OUT --script fault --fail-at-step 8` or `--drop-steps 8,9`.
 - The random shape of the first root strongly changes the outcome (up to 1.8x seed
   mass with the same inputs): compare runs only with the same seed.

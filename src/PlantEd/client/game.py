@@ -15,10 +15,13 @@ from pygame.locals import *
 from PlantEd import config
 from PlantEd.client.analysis import scoring, plot
 from PlantEd.client.camera import Camera
+from PlantEd.client import connection
+from PlantEd.client.connection import SimulationFailed, SimulationUnavailable
+from PlantEd.client.texts import TEXTS
 from PlantEd.client.utils.icon_handler import IconHandler
 from PlantEd.client.utils.scores_handler import ScoreList, PlayerScore
 from PlantEd.constants import GAME_DAYS, MAX_WATER_PER_CELL, ROOT_COST, BRANCH_COST, \
-    FLOWER_COST, LEAF_COST, BUFFER_TIMER, MAX_TIME_RESPONSE
+    FLOWER_COST, LEAF_COST, MAX_TIME_RESPONSE
 from PlantEd.data.assets import AssetHandler
 from PlantEd.data.sound_control import SoundControl
 from PlantEd.client.gameobjects.bee import Hive
@@ -221,14 +224,21 @@ class DefaultGameScene(object):
         self.center_w = self.screen_width / 2
         self.margin = 10
 
-        self.frames_waited = 0
+        # Talking to the simulation (issue #16): one request at a time; a request that got
+        # no answer is kept and sent again, so no time and no purchase is lost.
+        self.request_running = False
+        self.request_started = 0.0
+        self.level_loaded = False
+        self.pending_message = None
+        self.failed_attempts = 0
+        self.retry_at = 0.0
+        self.connection_text = None  # shown to the player while there is a problem
+        self.simulation_failed = False
 
         self.temp_surface = pygame.Surface((self.screen_width, self.screen_height * 2), pygame.SRCALPHA)
 
         name = self.options.get("name") if self.options.get("name") is not None else "Player"
-        task = asyncio.create_task(self.load_level())
         self.fps = 0
-        self.soft_stopp_timer = 0
         # self.server_game = Server_Game()
         since_epoch = time.time()
         self.asset_handler = AssetHandler.instance()
@@ -473,124 +483,122 @@ class DefaultGameScene(object):
             pygame.event.post(pygame.event.Event(WIN))
 
     async def end_level(self, player_name, icon_name):
-        async with websockets.connect("ws://localhost:8765") as websocket:
-            print(" --> End Level...")
-            game_state = {
+        try:
+            await connection.request({
                 "type": "end_level",
-                "message": {
-                    "player_name": player_name,
-                    "icon_name": icon_name
-                }
-            }
-            await websocket.send(json.dumps(game_state))
-            response = await websocket.recv()
+                "message": {"player_name": player_name, "icon_name": icon_name},
+            })
+        except (SimulationUnavailable, SimulationFailed) as error:
+            print(f"end level failed: {error}")
 
-    async def load_level(self):
-        global request_running
-        if not request_running:
-            request_running = True
-            async with websockets.connect("ws://localhost:8765") as websocket:
-                print(" --> Send Load Level...")
-                game_state = {
-                    "type": "load_level",
-                    "message": {
-                        "player_name": self.options["name"],
-                        "icon_name": self.options["icon_name"],
-                        "level_name": "summer_low_nitrate",
-                    }
-                }
-                await websocket.send(json.dumps(game_state))
-                response = await websocket.recv()
-                # print(response)
-                request_running = False
+    def load_level_message(self):
+        return {
+            "type": "load_level",
+            "message": {
+                "player_name": self.options["name"],
+                "icon_name": self.options["icon_name"],
+                "level_name": "summer_low_nitrate",
+            },
+        }
 
-    async def send_and_get_response(self, dt):
-        global request_running
-        if not request_running:
-            self.frames_waited = 0
-            request_running = True
-            async with websockets.connect("ws://localhost:8765") as websocket:
-                delta_t = self.gametime.get_time() / 1000 - self.seconds_at_last_request
-                self.seconds_at_last_request = self.gametime.get_time() / 1000
-                # print(" --> Sending request...")
-                game_state = {
-                    "type": "simulate",
-                    "message": {
-                        "delta_t": delta_t,
-                        "growth_percentages": {
-                            "leaf_percent": self.plant.organs[0].percentage,
-                            "stem_percent": self.plant.organs[1].percentage,
-                            "root_percent": self.plant.organs[2].percentage,
-                            "seed_percent": 0,
-                            "starch_percent": self.plant.organ_starch.percentage,
-                            "stomata": self.plant.organs[0].stomata_open,
-                        },
-                        "shop_actions": {
-                            "buy_watering_can": self.water_grid.pop_poured_cells(),
-                            "buy_nitrate": self.nitrate_grid.pop_cells_to_add(),
-                            "buy_leaf": self.plant.organs[0].pop_new_leaves(),
-                            "buy_branch": self.plant.organs[1].pop_new_branches(),
-                            "buy_root": self.plant.organs[2].pop_new_roots(),
-                            "buy_seed": self.plant.organs[3].pop_new_flowers(),
-                        }
-                    }
-                }
-                print("REQUEST SENT:")
-                print(game_state)
-                await websocket.send(json.dumps(game_state))
-                response = await websocket.recv()
-                # print(" --> Received response, updating state")
-                dic = json.loads(response)
-                if dic is not None:
-                    if len(dic) != 0:
-                        print("RESPONSE GOT:")
-                        print(dic)
-                        # print(f"RESPONSE: {dic}")
-                        self.environment.precipitation = dic["environment"]["precipitation"]
-                        self.ui.humidity = dic["environment"]["humidity"]
-                        self.ui.temperature = dic["environment"]["temperature"]
+    def simulate_message(self):
+        delta_t = self.gametime.get_time() / 1000 - self.seconds_at_last_request
+        self.seconds_at_last_request = self.gametime.get_time() / 1000
+        return {
+            "type": "simulate",
+            "message": {
+                "delta_t": delta_t,
+                "growth_percentages": {
+                    "leaf_percent": self.plant.organs[0].percentage,
+                    "stem_percent": self.plant.organs[1].percentage,
+                    "root_percent": self.plant.organs[2].percentage,
+                    "seed_percent": 0,
+                    "starch_percent": self.plant.organ_starch.percentage,
+                    "stomata": self.plant.organs[0].stomata_open,
+                },
+                "shop_actions": {
+                    "buy_watering_can": self.water_grid.pop_poured_cells(),
+                    "buy_nitrate": self.nitrate_grid.pop_cells_to_add(),
+                    "buy_leaf": self.plant.organs[0].pop_new_leaves(),
+                    "buy_branch": self.plant.organs[1].pop_new_branches(),
+                    "buy_root": self.plant.organs[2].pop_new_roots(),
+                    "buy_seed": self.plant.organs[3].pop_new_flowers(),
+                },
+            },
+        }
 
-                        self.nitrate_grid.grid = np.asarray(dic["environment"]["nitrate_grid"])
-                        if not self.shop.watering_can.active:
-                            self.water_grid.water_grid = np.asarray(dic["environment"]["water_grid"])
+    def start_request(self):
+        """Send the next request unless one is running, the game failed or a retry waits."""
+        if self.request_running or self.simulation_failed or time.monotonic() < self.retry_at:
+            return
+        if self.pending_message is None:
+            self.pending_message = self.simulate_message() if self.level_loaded else self.load_level_message()
+        self.request_running = True
+        self.request_started = time.monotonic()
+        asyncio.create_task(self.send_and_get_response(self.pending_message))
 
-                        # update plant
-                        self.plant.organs[0].update_masses(dic["plant"]["leafs_biomass"])
-                        self.plant.organs[1].update_masses(dic["plant"]["stems_biomass"])
-                        self.plant.organs[2].check_for_new_roots(dic["plant"]["root"])
-                        self.plant.organs[2].update_masses(dic["plant"]["roots_biomass"])
-                        self.plant.organs[3].update_masses(dic["plant"]["seeds_biomass"])
-                        self.plant.organ_starch.update_mass(dic["plant"]["starch_pool"])
-                        self.plant.organ_starch.max_pool = dic["plant"]["max_starch_pool"]
-                        self.plant.water_pool = dic["plant"]["water_pool"]
-                        self.plant.max_water_pool = dic["plant"]["max_water_pool"]
+    async def send_and_get_response(self, message):
+        try:
+            dic = await connection.request(message)
+        except SimulationUnavailable as error:
+            self.failed_attempts += 1
+            print(f"no answer from the simulation (attempt {self.failed_attempts}): {error}")
+            self.connection_text = TEXTS["connection_lost"].format(attempt=self.failed_attempts)
+            self.gametime.pause("connection")
+            self.retry_at = time.monotonic() + min(2 * self.failed_attempts, 10)
+            return
+        except SimulationFailed as error:
+            print(f"the simulation failed: {error}")
+            self.simulation_failed = True
+            self.connection_text = TEXTS["simulation_failed"]
+            self.gametime.pause("connection")
+            return
+        finally:
+            self.request_running = False
+            self.gametime.unpause("server")
 
-                        # make simple root strucure from root_dict
-                        # self.plant.organs[2].ls = DictToRoot().load_root_system(dic["plant"]["root"])
+        self.pending_message = None
+        self.failed_attempts = 0
+        self.connection_text = None
+        self.gametime.unpause("connection")
+        if message["type"] == "load_level":
+            self.level_loaded = True
+            return
+        if dic:
+            self.apply_state(dic)
 
-                        # self.ui.used_fluxes = dic["used_fluxes"]
-                        self.narrator.used_fluxes = dic["used_fluxes"]
+    def apply_state(self, dic):
+        self.environment.precipitation = dic["environment"]["precipitation"]
+        self.ui.humidity = dic["environment"]["humidity"]
+        self.ui.temperature = dic["environment"]["temperature"]
 
-                        if not dic["running"]:
-                            # end
-                            print("end level")
-                            pygame.event.post(pygame.event.Event(WIN))
-                request_running = False
-        else:
-            self.frames_waited += dt
-            if self.frames_waited >= MAX_TIME_RESPONSE:
-                self.soft_stopp_timer = BUFFER_TIMER
-                self.gametime.pause()
+        self.nitrate_grid.grid = np.asarray(dic["environment"]["nitrate_grid"])
+        if not self.shop.watering_can.active:
+            self.water_grid.water_grid = np.asarray(dic["environment"]["water_grid"])
+
+        # update plant
+        self.plant.organs[0].update_masses(dic["plant"]["leafs_biomass"])
+        self.plant.organs[1].update_masses(dic["plant"]["stems_biomass"])
+        self.plant.organs[2].check_for_new_roots(dic["plant"]["root"])
+        self.plant.organs[2].update_masses(dic["plant"]["roots_biomass"])
+        self.plant.organs[3].update_masses(dic["plant"]["seeds_biomass"])
+        self.plant.organ_starch.update_mass(dic["plant"]["starch_pool"])
+        self.plant.organ_starch.max_pool = dic["plant"]["max_starch_pool"]
+        self.plant.water_pool = dic["plant"]["water_pool"]
+        self.plant.max_water_pool = dic["plant"]["max_water_pool"]
+        self.narrator.used_fluxes = dic["used_fluxes"]
+
+        if not dic["running"]:
+            print("end level")
+            pygame.event.post(pygame.event.Event(WIN))
 
     def update(self, dt):
         self.fps = 1 / dt
 
-        if self.soft_stopp_timer > 0:
-            self.soft_stopp_timer -= dt
-            if self.soft_stopp_timer <= 0:
-                self.gametime.unpause()
-        else:
-            task = asyncio.create_task(self.send_and_get_response(dt))
+        self.start_request()
+        # The clock waits for a slow answer instead of running ahead of the simulation.
+        if self.request_running and time.monotonic() - self.request_started > MAX_TIME_RESPONSE:
+            self.gametime.pause("server")
         ticks = self.gametime.get_time()
         day = 1000 * 60 * 60 * 24
         hour = day / 24
@@ -672,15 +680,16 @@ class DefaultGameScene(object):
         self.shop.draw(screen)
         self.ui.draw(screen)
 
-        #if self.soft_stopp_timer > 0:
-        #    pygame.draw.rect(screen, config.RED, (200, 200, 200, 200))
-
-        #fps_label = self.asset_handler.FONT_24.render(f"{self.fps:.2f}", True, config.WHITE)
-        #frames_waited = self.asset_handler.FONT_24.render(f"{self.frames_waited:.2f}", True, config.WHITE)
-        #screen.blit(frames_waited, (self.screen_width / 5 * 3 + 100, self.screen_height / 15))
-        #screen.blit(fps_label, (self.screen_width / 5 * 3, self.screen_height / 15))
-
         self.narrator.draw(screen)
+        if self.connection_text:
+            self.draw_connection_problem(screen)
+
+    def draw_connection_problem(self, screen):
+        label = self.asset_handler.FONT_28.render(self.connection_text, True, config.WHITE)
+        box = label.get_rect(center=(self.screen_width / 2, self.screen_height / 2)).inflate(40, 30)
+        pygame.draw.rect(screen, config.BLACK, box, border_radius=6)
+        pygame.draw.rect(screen, config.WHITE, box, width=2, border_radius=6)
+        screen.blit(label, label.get_rect(center=box.center))
 
 
 class TitleScene(object):
@@ -1250,9 +1259,6 @@ class SceneMananger(object):
         self.scene.render(self.screen)
         # screen.blit(screen_high,(0,-100))
         # self.camera.render(screen_high, screen)
-
-
-request_running = False
 
 
 async def main():

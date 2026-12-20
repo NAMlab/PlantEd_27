@@ -42,7 +42,7 @@ def block_network(record_file):
     scoring.get_csv = lambda id: None
 
 
-def run_server(out_dir, fail_at_step=None):
+def run_server(out_dir, fail_at_step=None, drop_steps=()):
     os.chdir(out_dir)
     sys.stdout = sys.stderr = open("server_output.txt", "w", buffering=1)
     block_network(os.path.join(out_dir, "blocked_calls.jsonl"))
@@ -56,6 +56,21 @@ def run_server(out_dir, fail_at_step=None):
                 raise RuntimeError("injected failure")
             return original(self, message)
         simulation.Simulation.step = step
+    if drop_steps:  # fault injection: the connection breaks before these steps are answered
+        from PlantEd.server import server as server_module
+        counter = {"n": 0}
+
+        async def respond(self, websocket):
+            async for message in websocket:
+                command = json.loads(message)
+                if command.get("type") == "simulate":
+                    counter["n"] += 1
+                    if counter["n"] in drop_steps:
+                        print(f"dropping connection before step {counter['n']}")
+                        await websocket.close()
+                        return
+                await websocket.send(json.dumps(self.answer(command)))
+        server_module.Server.respond = respond
     from PlantEd.server import server
     server.start()
 
@@ -162,6 +177,7 @@ def main():
     parser.add_argument("--script", default="full_game", choices=sorted(SCRIPTS))
     parser.add_argument("--window", action="store_true", help="show the window")
     parser.add_argument("--fail-at-step", type=int, help="make this server step raise once")
+    parser.add_argument("--drop-steps", default="", help="e.g. 8,9,10: close the connection unanswered")
     parser.add_argument("--max-seconds", type=float, default=1800)
     args = parser.parse_args()
 
@@ -173,7 +189,8 @@ def main():
     backup = OPTIONS.read_bytes()
 
     multiprocessing.set_start_method("spawn", force=True)
-    server = multiprocessing.Process(target=run_server, args=(str(out), args.fail_at_step))
+    server = multiprocessing.Process(target=run_server, args=(str(out), args.fail_at_step,
+                                                                       {int(n) for n in args.drop_steps.split(",") if n}))
     server.start()
     time.sleep(3)
     cwd = os.getcwd()
@@ -183,6 +200,7 @@ def main():
     pygame.display.Info = lambda: type("Info", (), {"current_w": SCREEN[0], "current_h": SCREEN[1]})()
 
     driver = Driver(out, SCRIPTS[args.script])
+    driver.server = server
     log = open(out / "client_output.txt", "w", buffering=1)
     real_stdout = sys.stdout
     sys.stdout = log

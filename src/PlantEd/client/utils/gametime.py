@@ -44,53 +44,71 @@ def get_time():
     return pygame.time.get_ticks()
 
 
+# Speeds: game milliseconds per real millisecond, minus 1 (get_time adds real time itself).
+NORMAL_SPEED = 360
+FASTER_SPEED = 2400
+FASTEST_SPEED = 4800
+PAUSED_SPEED = -1
+
+
 @Singleton
 class GameTime:
+    """The game clock.
+
+    The clock stops while there is at least one reason to pause ("player": the pause menu,
+    "server": waiting for the simulation, "connection": no connection). The speed the player
+    chose is kept apart from the pauses, so a pause never undoes it, and a pause for one
+    reason never ends another (issue #16).
+    """
+
     def __init__(self):
-        self.starttime = pygame.time.get_ticks()
-        self.currenttime = self.starttime
-        self.GAMESPEED = 360
-        self.paused_speed = -1
-        self.timediff = (
-            0  # used to add sped up or slowed time to the current time
-        )
-        self.deltatime = self.starttime  # tmp time for states
-        self.set_speed(self.GAMESPEED)
+        self.reset()
 
     def reset(self):
         self.starttime = pygame.time.get_ticks()
         self.currenttime = self.starttime
-        self.GAMESPEED = 360
-        self.paused_speed = -1
-        self.timediff = (
-            0  # used to add sped up or slowed time to the current time
-        )
-        self.deltatime = self.starttime  # tmp time for states
+        self.GAMESPEED = NORMAL_SPEED
+        self.chosen_speed = NORMAL_SPEED
+        self.pause_reasons = set()
+        self.timediff = 0  # game time gained through speeds other than real time
+        self.deltatime = self.starttime  # when the speed last changed
         self.set_speed(self.GAMESPEED)
 
     def set_speed(self, speed):
+        """Low level: change the running speed now. Use choose_speed, pause and unpause."""
         ticks = pygame.time.get_ticks()
-        self.timediff += (
-            ticks - self.deltatime
-        ) * self.GAMESPEED  # how long the gamespeed has beend altered
-        self.deltatime = ticks  # set up
+        self.timediff += (ticks - self.deltatime) * self.GAMESPEED
+        self.deltatime = ticks
         self.GAMESPEED = speed
 
-    def pause(self):
-        self.paused_speed = self.GAMESPEED
-        self.set_speed(-1)
+    @property
+    def paused(self) -> bool:
+        return bool(self.pause_reasons)
 
-    def unpause(self):
-        self.set_speed(self.paused_speed)
+    def choose_speed(self, speed):
+        """The player's speed; takes effect at once, or when the last pause ends."""
+        self.chosen_speed = speed
+        if not self.paused:
+            self.set_speed(speed)
+
+    def pause(self, reason="player"):
+        if not self.pause_reasons:
+            self.set_speed(PAUSED_SPEED)
+        self.pause_reasons.add(reason)
+
+    def unpause(self, reason="player"):
+        self.pause_reasons.discard(reason)
+        if not self.pause_reasons and self.GAMESPEED != self.chosen_speed:
+            self.set_speed(self.chosen_speed)
 
     def play(self):
-        self.set_speed(360)
+        self.choose_speed(NORMAL_SPEED)
 
     def faster(self):
-        self.set_speed(2400)
+        self.choose_speed(FASTER_SPEED)
 
     def fastest(self):
-        self.set_speed(4800)
+        self.choose_speed(FASTEST_SPEED)
 
     def get_time(self):
         return (
