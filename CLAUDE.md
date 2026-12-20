@@ -50,6 +50,9 @@ to leaves, stem, roots and flowers; the score is the seed mass at the end of the
 - Score = seed mass, for human players and bots alike.
 - Never trigger a score upload to `planted.ipk-gatersleben.de` from tests or bots: they
   use `server/simulation.py` (`Simulation` or `run_game`), not `server/game.py`.
+  The game uploads only when the player presses "Upload score" on the end screen
+  (request `upload_score`, issue #17). `tests/conftest.py` makes every HTTP call in a
+  test fail; `tools/playthrough.py` replaces the upload with a stub.
 - Do not add material imitating real people (the old "Sir David" narrator is being removed).
 - User-facing text will be translated into English, German and Polish: keep strings
   out of logic code where possible.

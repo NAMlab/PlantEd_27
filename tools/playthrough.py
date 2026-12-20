@@ -29,23 +29,25 @@ OPTIONS = Path(_config.__file__).parent / "options.json"
 SCREEN = (1600, 900)
 
 
-def block_network(record_file):
-    """Replace every call to planted.ipk-gatersleben.de with a stub that records it."""
+def block_network(record_file, offline=False):
+    """Replace every call to planted.ipk-gatersleben.de with a stub that records it.
+    The stub reports success, or failure with offline=True."""
     from PlantEd.client.analysis import scoring
 
     def upload_score(name, score, path_to_logs, icon_name):
         with open(record_file, "a") as f:
             f.write(json.dumps({"blocked_upload": {"name": name, "score": score}}) + "\n")
+        return not offline
 
     scoring.upload_score = upload_score
     scoring.get_scores = lambda: None
     scoring.get_csv = lambda id: None
 
 
-def run_server(out_dir, fail_at_step=None, drop_steps=()):
+def run_server(out_dir, fail_at_step=None, drop_steps=(), offline=False):
     os.chdir(out_dir)
     sys.stdout = sys.stderr = open("server_output.txt", "w", buffering=1)
-    block_network(os.path.join(out_dir, "blocked_calls.jsonl"))
+    block_network(os.path.join(out_dir, "blocked_calls.jsonl"), offline)
     if fail_at_step:  # fault injection: one simulation step raises, as a solver failure would
         from PlantEd.server import simulation
         original, calls = simulation.Simulation.step, {"n": 0}
@@ -178,6 +180,7 @@ def main():
     parser.add_argument("--window", action="store_true", help="show the window")
     parser.add_argument("--fail-at-step", type=int, help="make this server step raise once")
     parser.add_argument("--drop-steps", default="", help="e.g. 8,9,10: close the connection unanswered")
+    parser.add_argument("--offline", action="store_true", help="the upload stub reports failure")
     parser.add_argument("--max-seconds", type=float, default=1800)
     args = parser.parse_args()
 
@@ -190,7 +193,8 @@ def main():
 
     multiprocessing.set_start_method("spawn", force=True)
     server = multiprocessing.Process(target=run_server, args=(str(out), args.fail_at_step,
-                                                                       {int(n) for n in args.drop_steps.split(",") if n}))
+                                                                       {int(n) for n in args.drop_steps.split(",") if n},
+                                                                       args.offline))
     server.start()
     time.sleep(3)
     cwd = os.getcwd()

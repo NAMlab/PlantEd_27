@@ -31,7 +31,7 @@ is misled or cannot do something; **low** = looks wrong.
 
 | # | Severity | Bug | Evidence | Issue |
 |---|---|---|---|---|
-| B4 | high | The score is uploaded automatically at the end; the "Upload Simulation" button only returns to the menu. | Stub caught `{"name": "Dandy Grinner", "score": 3.744}` before the end screen. | #17 |
+| B4 | high | **Fixed in step 3.3.** The score is uploaded automatically at the end; the "Upload Simulation" button only returns to the menu. | Stub caught `{"name": "Dandy Grinner", "score": 3.744}` before the end screen. | #17 |
 | B5 | medium | The end screen shows 3.73 g (sum of the client's flower masses), the uploaded score is 3.744 g (server seed mass). | ![](end.jpg) | #48 |
 | B6 | medium | The title card shows "Score: 29.00000" and the player "Dandy Grinner" from the tracked `options.json`, on every fresh install. | ![](title.jpg) | #26 |
 | B7 | medium | Client game logs go to `../client/data/finished_games/` relative to the working folder, i.e. outside it; the server writes to `./data/finished_games/`. Where logs land depends on where the game was started. | Logs found in the parent of the run folder. | step 3.4 |

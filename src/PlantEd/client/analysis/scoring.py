@@ -3,22 +3,26 @@ import json
 import pandas as pd
 
 
-def upload_score(name, score, path_to_logs, icon_name):
-    files = {
-        "logfile": open(path_to_logs + '/model_logs.csv', 'rb')  # ,
-        #           'plant_json': open(path_to_logs + '/plant.json', 'rb'),
-        #           'plant_jpeg': open(path_to_logs + '/plant.jpeg', 'rb'),
-        }
+UPLOAD_URL = "https://planted.ipk-gatersleben.de/highscores/post.php"
+
+
+def upload_score(name, score, path_to_logs, icon_name) -> bool:
+    """Send one game to the high-score list. Call only after the player agreed (issue #17).
+    Returns True when the server accepted it."""
     try:
-        response = requests.post(
-            "https://planted.ipk-gatersleben.de/highscores/post.php",
-            files=files,
-            data={"name": name, "icon_name": icon_name, "score": score},
+        with open(path_to_logs + '/model_logs.csv', 'rb') as logfile:
+            response = requests.post(
+                UPLOAD_URL,
+                files={"logfile": logfile},
+                data={"name": name, "icon_name": icon_name, "score": score},
+                timeout=20,
             )
         response.raise_for_status()
         print("score uploaded successfully")
-    except requests.RequestException as e:
+        return True
+    except (OSError, requests.RequestException) as e:
         print(f"Failed to upload score: {e}")
+        return False
 
 
 def get_scores():

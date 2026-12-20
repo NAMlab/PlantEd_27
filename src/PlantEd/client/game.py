@@ -917,20 +917,34 @@ class EndScene(object):
 
         self.button_sprites = pygame.sprite.Group()
 
-        self.back = Button(
-            x=self.center_w - 150,
-            y=self.screen_height - self.screen_height / 10 + self.margin,
+        # Upload only when the player asks for it, after saying what is sent (issue #17).
+        button_y = self.screen_height - self.screen_height / 10 + self.margin
+        self.upload_button = Button(
+            x=self.center_w - 320,
+            y=button_y,
             w=300,
             h=50,
-            callbacks=[self.sound_control.play_toggle_sfx, self.return_to_menu],
+            callbacks=[self.sound_control.play_toggle_sfx, self.upload_score],
             font=self.asset_handler.FONT_36,
-            text="Upload Simulation",
+            text=TEXTS["upload_button"],
             button_color=config.LIGHT_GRAY,
             text_color=config.WHITE,
             border_w=2
         )
-
-        self.button_sprites.add(self.back)
+        self.back = Button(
+            x=self.center_w + 20,
+            y=button_y,
+            w=300,
+            h=50,
+            callbacks=[self.sound_control.play_toggle_sfx, self.return_to_menu],
+            font=self.asset_handler.FONT_36,
+            text=TEXTS["menu_button"],
+            button_color=config.LIGHT_GRAY,
+            text_color=config.WHITE,
+            border_w=2
+        )
+        self.button_sprites.add(self.upload_button, self.back)
+        self.upload_state = None  # None, "uploading", "uploaded" or "upload_failed"
 
     def update(self, dt):
         self.explosion.update(dt)
@@ -950,7 +964,7 @@ class EndScene(object):
         screen.blit(self.temp_surface, (0, self.camera.offset_y))
         self.button_sprites.draw(screen)
         self.explosion.draw(screen)
-        # self.score_animation.draw(screen)
+        self.draw_upload_text(screen)
 
         distance = 0
         width = 0
@@ -971,6 +985,33 @@ class EndScene(object):
 
     def return_to_menu(self):
         self.manager.go_to(TitleScene(self.manager))
+
+    def upload_score(self):
+        if self.upload_state in ("uploading", "uploaded"):
+            return
+        self.upload_state = "uploading"
+        asyncio.create_task(self.send_upload())
+
+    async def send_upload(self):
+        try:
+            answer = await connection.request({"type": "upload_score"})
+            self.upload_state = "uploaded" if answer.get("uploaded") else "upload_failed"
+        except (SimulationUnavailable, SimulationFailed) as error:
+            print(f"upload failed: {error}")
+            self.upload_state = "upload_failed"
+
+    def draw_upload_text(self, screen):
+        if self.upload_state is None:
+            lines = [TEXTS["upload_consent"], TEXTS["upload_nothing_sent"]]
+        else:
+            lines = [TEXTS[self.upload_state]]
+        y = self.screen_height - self.screen_height / 10 - 30 * len(lines) - 10
+        for line in lines:
+            label = self.asset_handler.FONT_24.render(line, True, config.WHITE)
+            pos = (self.center_w - label.get_width() / 2, y)
+            pygame.draw.rect(screen, config.BLACK, label.get_rect(topleft=pos).inflate(12, 4))
+            screen.blit(label, pos)
+            y += 30
 
 
 class CustomScene(object):

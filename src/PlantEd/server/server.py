@@ -20,6 +20,7 @@ class Server:
     def __init__(self):
         self.game = None
         self.failure = None  # why the current game stopped, or None
+        self.finished_game = None  # the last ended game, until its score is uploaded
 
     def load_level(self, command) -> dict:
         print("load level")
@@ -33,8 +34,18 @@ class Server:
     def close_level(self, message) -> dict:
         print("close level")
         response = self.game.force_end_game(message)
+        self.finished_game = self.game
         self.game = None
         return response
+
+    def upload_score(self) -> dict:
+        """Upload the last ended game's score: only on the player's request (issue #17)."""
+        if self.finished_game is None:
+            return {"error": "no finished game to upload", "retry": False}
+        uploaded = bool(self.finished_game.upload_score())
+        if uploaded:
+            self.finished_game = None  # at most once per game; a failed upload may be retried
+        return {"uploaded": uploaded}
 
 
     def update(self, message) -> dict:
@@ -47,6 +58,8 @@ class Server:
         if kind == "load_level":
             self.failure = None
             return self.load_level(command["message"])
+        if kind == "upload_score":
+            return self.upload_score()
         if kind not in ("simulate", "end_level"):
             return {"error": f"unknown request type {kind!r}", "retry": False}
         if self.game is None:
