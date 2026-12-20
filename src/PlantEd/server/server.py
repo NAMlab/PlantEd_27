@@ -1,13 +1,25 @@
 # Usage: python server.py <level>
 import asyncio
-import websockets
 import json
+import logging
+
+import websockets
+
 from PlantEd.server.game import Game
+
+logger = logging.getLogger("server")
 
 
 class Server:
+    """Answers every request, also when it fails: {"error": text, "retry": bool}.
+
+    retry False means the current game cannot go on: a simulation step failed half-way,
+    so its state is unknown (issue #16). Loading a level starts afresh.
+    """
+
     def __init__(self):
         self.game = None
+        self.failure = None  # why the current game stopped, or None
 
     def load_level(self, command) -> dict:
         print("load level")
@@ -30,17 +42,32 @@ class Server:
         game_state = self.game.update(message)
         return game_state
 
+    def answer(self, command) -> dict:
+        kind = command.get("type")
+        if kind == "load_level":
+            self.failure = None
+            return self.load_level(command["message"])
+        if kind not in ("simulate", "end_level"):
+            return {"error": f"unknown request type {kind!r}", "retry": False}
+        if self.game is None:
+            return {"error": "no level loaded", "retry": False}
+        if kind == "end_level":
+            return self.close_level(command["message"])
+        if self.failure is not None:
+            return {"error": f"the simulation stopped after an error: {self.failure}", "retry": False}
+        try:
+            return self.update(command["message"])
+        except Exception as error:
+            self.failure = repr(error)
+            raise
+
     async def respond(self, websocket):
         async for message in websocket:
-            command = json.loads(message)
-            response = {}
-            if command["type"] == "simulate":
-                response = self.update(command["message"])
-            elif command["type"] == "load_level":
-                response = self.load_level(command["message"])
-            elif command["type"] == "end_level":
-                response = self.close_level(command["message"])
-
+            try:
+                response = self.answer(json.loads(message))
+            except Exception as error:
+                logger.exception("request failed")
+                response = {"error": repr(error), "retry": False}
             await websocket.send(json.dumps(response, indent=2))
 
     async def main(self, port):
