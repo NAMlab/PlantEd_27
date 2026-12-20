@@ -13,7 +13,13 @@ Challenge yourself to optimize growth strategies and achieve the highest scores.
 
 ## Install and play
 
-The easiest way is [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs the right Python version (3.11) for you:
+**Windows:** download `PlantEd-<version>-setup.exe` from the
+[releases](https://github.com/NAMlab/PlantEd_27/releases), run it and start PlantEd from the
+Start menu. It installs for your user only and needs no administrator rights. Windows may warn
+about an unknown publisher ("Windows protected your PC"): choose "More info", then "Run anyway".
+A zip (`PlantEd-<version>-windows.zip`) is there too: unpack it anywhere and start `PlantEd.exe`.
+
+**From the source code** (Windows, Linux, macOS): the easiest way is [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs the right Python version (3.11) for you:
 
 ```
 git clone https://github.com/NAMlab/PlantEd_27.git
@@ -46,6 +52,18 @@ and a cache of the plant model in one folder:
 
 Set `PLANTED_DATA_DIR` to use another folder. Nothing leaves your computer unless you press
 "Upload score" at the end of a game.
+
+## Build for Windows
+
+```
+uv run --group build python tools/build_windows.py
+```
+
+builds `dist/PlantEd/PlantEd.exe` and `dist/PlantEd-<version>-windows.zip` with PyInstaller
+(`packaging/PlantEd.spec`) and checks that the built program loads a level and simulates.
+The installer is made from that folder with Inno Setup (`packaging/installer.iss`). The GitHub
+workflow "Windows build" does all of this; start it under Actions, or push a tag `v*`, and
+download the files from the run's artifacts.
 
 ## Narrator
 

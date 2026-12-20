@@ -1,0 +1,45 @@
+# Windows build (plan step 3.6): the game folder, a zip and an installer, after a check that
+# the built PlantEd.exe loads a level and plays steps. Download them from the run's
+# "Artifacts". Runs when started by hand, for version tags, and for pull requests that
+# change the build.
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "packaging/**"
+      - "tools/build_windows.py"
+      - ".github/workflows/build-windows.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "src/PlantEd/client/start.py"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install packages
+        run: uv sync --locked --group build
+      - name: Build and check PlantEd.exe
+        run: uv run --group build python tools/build_windows.py
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          $version = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$version" packaging\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PlantEd-windows
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+          retention-days: 30
