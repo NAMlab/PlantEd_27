@@ -1030,7 +1030,6 @@ class CustomScene(object):
 
         self.temp_surface = pygame.Surface((self.screen_width, self.screen_height * 2), pygame.SRCALPHA)
 
-        self.path_to_plots = "./plots"
         self.asset_handler = AssetHandler.instance()
         super(CustomScene, self).__init__()
         self.score_handler = ScoreList(
@@ -1141,10 +1140,11 @@ class CustomScene(object):
 
         self.selected_score = new_selected_score
         csv = scoring.get_csv(self.selected_score.id)
-        if csv is not None:
-            score_plot = self.get_small_plot(csv, self.selected_score.id, self.path_to_plots)
-            self.score_plot_list.append((new_selected_score, score_plot))
-            self.selected_plot = score_plot
+        # No log (offline, missing, broken): no plot, and remembered as None so update()
+        # does not download it again every frame.
+        score_plot = None if csv is None else self.get_small_plot(csv, self.selected_score.id)
+        self.score_plot_list.append((new_selected_score, score_plot))
+        self.selected_plot = score_plot
 
     def handle_events(self, events):
         for e in events:
@@ -1152,11 +1152,12 @@ class CustomScene(object):
             for button in self.button_sprites:
                 button.handle_event(e)
 
-    def get_small_plot(self, csv, id, path) -> pygame.Surface:
+    def get_small_plot(self, csv, id) -> pygame.Surface:
         graph = self.plot_dict.get(id)
         if graph is None:
             from PlantEd.client.analysis import plot  # matplotlib: only for the Scores screen
-            graph = plot.generate_small_plot(csv, id, path)
+            graph = plot.generate_small_plot(csv)
+            self.plot_dict[id] = graph
         return graph
 
 

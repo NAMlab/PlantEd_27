@@ -1,3 +1,5 @@
+import io
+
 import matplotlib.pyplot as plt
 import numpy
 import numpy as np
@@ -24,7 +26,9 @@ def generate_png_from_vec(vector_list, name_list, colors, ticks, xlabel, ylabel,
     image = pygame.image.load(path_to_logs + "/" + filename).convert_alpha()
     return image
 
-def generate_small_plot(df, id, path_to_logs) -> pygame.Surface:
+def generate_small_plot(df) -> pygame.Surface:
+    """Biomass over time of one high-score game, for the Scores screen. Drawn in memory:
+    the game writes no file next to where it was started (the old ./plots crash)."""
     plt.style.use("dark_background")
     fig, ax = plt.subplots(figsize=(5, 4))
     ax.set_xlabel("time")
@@ -37,10 +41,12 @@ def generate_small_plot(df, id, path_to_logs) -> pygame.Surface:
 
     ax.legend(loc='upper right')
 
-    plt.savefig(f"{path_to_logs}/{id}.PNG")
-    image = pygame.image.load(f"{path_to_logs}/{id}.PNG").convert_alpha()
+    buffer = io.BytesIO()
+    fig.savefig(buffer, format="png")
     plt.close(fig)
-    return image
+    buffer.seek(0)
+    image = pygame.image.load(buffer, "plot.png")
+    return image.convert_alpha() if pygame.display.get_surface() else image
 
 
 def generate_big_plot(df, path_to_logs=None):

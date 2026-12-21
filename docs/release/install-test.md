@@ -36,4 +36,16 @@ player name, but no other personal data.
 
 | Date | Build | Tester (role, not name) | Windows | Result |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-21 | `main` at bffa38c, `uv run planted` from a fresh clone (not the installer) | project owner | 10 Enterprise LTSC, 2560x1440 | Whole game finished, upload worked (0.546 g). Crash afterwards on the Scores screen when a score was selected: `FileNotFoundError: './plots/118.PNG'`. Fixed in `step-3.6-scores-crash`. |
+
+## Known problems before release
+
+- **Antivirus:** Trend Micro Apex One deletes the built `PlantEd.exe` seconds after it is
+  written (machine-learning detection "Troj.Win32.TRX.XXPE50F13036", a false positive common
+  for unsigned PyInstaller programs). Schools and institutes with similar antivirus will see the
+  same. Needed before release: code signing, and/or a PyInstaller bootloader built from source,
+  and a false-positive report to Trend Micro. Until then the install test needs a computer
+  without this antivirus, or an exception for the PlantEd folder.
+- **Scores screen freezes the window** for several seconds while it downloads the score list
+  (about 9 s) and a selected score's log (about 5 s); Windows then shows the window white.
+  It no longer crashes, but the downloads should run in the background.

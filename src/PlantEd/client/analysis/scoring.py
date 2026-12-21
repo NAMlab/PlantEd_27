@@ -1,8 +1,10 @@
+import io
+
 import requests
-import json
 
 
 UPLOAD_URL = "https://planted.ipk-gatersleben.de/highscores/post.php"
+CSV_TIMEOUT_S = 10
 
 
 def upload_score(name, score, path_to_logs, icon_name) -> bool:
@@ -29,7 +31,8 @@ def get_scores():
         # Attempt to retrieve scores
         response = requests.get(
             "https://planted.ipk-gatersleben.de/highscores/highscores.json",
-            headers={'Cache-Control': 'no-cache'}
+            headers={'Cache-Control': 'no-cache'},
+            timeout=CSV_TIMEOUT_S,
             )
         response.raise_for_status()  # Raise an exception for HTTP errors
         print("Scores retrieved successfully!")
@@ -41,11 +44,16 @@ def get_scores():
 
 
 def get_csv(id):
+    """The log of one high-score game, or None if it cannot be loaded. The download blocks
+    the Scores screen, so it has a time limit; a failure shows no plot instead of a crash."""
     import pandas as pd  # only for the Scores screen
-    csv = f"https://planted.ipk-gatersleben.de/highscores/logs/{id}.csv"
-    if csv is not None:
-        return pd.read_csv(csv)
-    else:
+    try:
+        response = requests.get(f"https://planted.ipk-gatersleben.de/highscores/logs/{id}.csv",
+                                timeout=CSV_TIMEOUT_S)
+        response.raise_for_status()
+        return pd.read_csv(io.StringIO(response.text))
+    except (requests.RequestException, ValueError) as e:  # pandas parse errors are ValueErrors
+        print(f"Failed to load the log of score {id}: {e}")
         return None
 
 # https://planted.ipk-gatersleben.de/highscores/logs/
